@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/Graph.tsx","./src/data/staticJsonProvider.ts","./src/hooks/useExpansion.ts","./src/hooks/useGraphState.ts","./src/hooks/useNodeClickHandler.ts","./src/types/index.ts","./src/types/provider.ts"],"version":"5.8.3"}

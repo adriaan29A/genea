@@ -1,0 +1,66 @@
+{
+  "people": {
+    "p1": {
+      "title": "Ada Lovelace",
+      "kind": "self",
+      "givenName": "Ada",
+      "surname": "Lovelace",
+      "birthYear": 1815,
+      "deathYear": 1852
+    },
+    "p2": {
+      "title": "Lord Byron",
+      "kind": "ancestor",
+      "givenName": "George Gordon",
+      "surname": "Byron",
+      "birthYear": 1788,
+      "deathYear": 1824
+    },
+    "p3": {
+      "title": "Anne Isabella Milbanke",
+      "kind": "ancestor",
+      "givenName": "Anne Isabella",
+      "surname": "Milbanke",
+      "birthYear": 1792,
+      "deathYear": 1860
+    },
+    "p4": {
+      "title": "William King-Noel, 1st Earl of Lovelace",
+      "kind": "spouse",
+      "givenName": "William",
+      "surname": "King-Noel",
+      "birthYear": 1805,
+      "deathYear": 1893
+    },
+    "p5": {
+      "title": "Byron King-Noel, Viscount Ockham",
+      "kind": "descendant",
+      "givenName": "Byron",
+      "surname": "King-Noel",
+      "birthYear": 1836,
+      "deathYear": 1862
+    },
+    "p6": {
+      "title": "Anne Blunt, 15th Baroness Wentworth",
+      "kind": "descendant",
+      "givenName": "Anne",
+      "surname": "Blunt",
+      "birthYear": 1837,
+      "deathYear": 1917
+    }
+  },
+  "relations": {
+    "p1": [
+      { "targetId": "p2", "label": "parent" },
+      { "targetId": "p3", "label": "parent" },
+      { "targetId": "p4", "label": "spouse" },
+      { "targetId": "p5", "label": "child" },
+      { "targetId": "p6", "label": "child" }
+    ],
+    "p2": [{ "targetId": "p1", "label": "child" }],
+    "p3": [{ "targetId": "p1", "label": "child" }],
+    "p4": [{ "targetId": "p1", "label": "spouse" }],
+    "p5": [{ "targetId": "p1", "label": "parent" }],
+    "p6": [{ "targetId": "p1", "label": "parent" }]
+  }
+}
