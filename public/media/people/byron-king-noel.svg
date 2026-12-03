@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <rect width="200" height="200" fill="#10b981"/>
+  <circle cx="100" cy="80" r="35" fill="#a7f3d0"/>
+  <rect x="60" y="120" width="80" height="60" rx="10" fill="#064e3b"/>
+  <text x="100" y="190" text-anchor="middle" font-size="14" fill="#fff" font-family="sans-serif">Byron King-Noel</text>
+</svg>

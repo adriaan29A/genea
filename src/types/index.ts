@@ -1,20 +1,25 @@
 import type { SimulationNodeDatum, SimulationLinkDatum } from 'd3';
 
-/** Kind of person node in the family graph. */
-export type PersonKind = 'self' | 'ancestor' | 'descendant' | 'sibling' | 'spouse';
+/** Kind of node in the family graph. */
+export type NodeKind = 'person' | 'unit';
 
 /** A single person in the genealogy graph. */
 export interface GraphNode extends SimulationNodeDatum {
-  id: string | number; // Unique ID (e.g. GEDCOM record ID)
-  title: string; // Full name
-  kind: PersonKind; // Role relative to the root
+  id: string | number; // Unique ID (e.g. GEDCOM XREF ID "@I123@")
+  title: string; // Full name (person) or unit label
+  kind: NodeKind; // 'person' | 'unit'
+  /** For unit nodes: open-ended union kind (marriage, informal, adoption...). */
+  unitKind?: string;
   givenName?: string;
   surname?: string;
   birthYear?: number;
   deathYear?: number;
-  /** True when we have already fetched this person's relatives (node, not leaf). */
+  /** For unit nodes: start/end year of the union. */
+  startYear?: number;
+  endYear?: number;
+  /** True when we have already fetched this node's connections. */
   expanded?: boolean;
-  /** True while relatives are being fetched. */
+  /** True while connections are being fetched. */
   isLoading?: boolean;
   /** Media-first: URL to a portrait / photo. */
   imageUrl?: string | null;

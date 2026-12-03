@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "people": {
+    "@I1@": {
+      "primary": "/media/people/ada-lovelace.svg",
+      "caption": "Ada Lovelace",
+      "credit": "Demo placeholder"
+    },
+    "@I2@": {
+      "primary": "/media/people/lord-byron.svg",
+      "caption": "Lord Byron",
+      "credit": "Demo placeholder"
+    },
+    "@I3@": {
+      "primary": "/media/people/anne-milbanke.svg",
+      "caption": "Anne Isabella Milbanke",
+      "credit": "Demo placeholder"
+    },
+    "@I4@": {
+      "primary": "/media/people/william-king-noel.svg",
+      "caption": "William King-Noel",
+      "credit": "Demo placeholder"
+    },
+    "@I5@": {
+      "primary": "/media/people/byron-king-noel.svg",
+      "caption": "Byron King-Noel",
+      "credit": "Demo placeholder"
+    },
+    "@I6@": {
+      "primary": "/media/people/anne-blunt.svg",
+      "caption": "Anne Blunt",
+      "credit": "Demo placeholder"
+    }
+  },
+  "units": {
+    "@F1@": {
+      "primary": "/media/units/byron-milbanke.svg",
+      "caption": "Byron × Milbanke",
+      "credit": "Demo placeholder"
+    },
+    "@F2@": {
+      "primary": "/media/units/ada-kingnoel.svg",
+      "caption": "Ada × King-Noel",
+      "credit": "Demo placeholder"
+    }
+  },
+  "places": {}
+}

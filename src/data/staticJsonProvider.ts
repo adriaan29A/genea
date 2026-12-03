@@ -2,53 +2,55 @@ import type { GenealogyDataProvider, ExpansionResult, StaticRecordMap } from '..
 import type { GraphNode, GraphLink } from '../types';
 import sampleTree from './sampleTree.json';
 
-const DEFAULT_KIND = 'relative';
-
 /**
  * A static-JSON-backed data provider.
  *
- * The records map is keyed by person id; relations map each person id to an
- * array of { targetId, label }. Expansion simply looks up the source person's
- * relations and materializes the referenced nodes + links.
+ * The records map is keyed by node id; relations map each node id to an
+ * array of { targetId, label }. Expansion simply looks up the source node's
+ * relations and materializes the referenced nodes + links. Works for both
+ * person nodes (→ their family units) and unit nodes (→ spouses + children).
  */
 export class StaticJsonProvider implements GenealogyDataProvider {
   private people: Record<string, Omit<GraphNode, 'id'>>;
+  private units: Record<string, Omit<GraphNode, 'id'>>;
   private relations: Record<string, { targetId: string; label: string }[]>;
 
-  constructor(records: {
-    people: Record<string, Omit<GraphNode, 'id'>>;
-    relations: Record<string, { targetId: string; label: string }[]>;
-  }) {
+  constructor(records: StaticRecordMap) {
     this.people = records.people;
+    this.units = records.units ?? {};
     this.relations = records.relations;
+  }
+
+  private lookup(id: string): Omit<GraphNode, 'id'> | undefined {
+    return this.people[id] ?? this.units[id];
   }
 
   async findRoot(query: string): Promise<GraphNode | null> {
     // Match by id or title (case-insensitive)
-    const byId = this.people[query];
+    const byId = this.lookup(query);
     if (byId) return { id: query, ...byId };
 
-    const entry = Object.entries(this.people).find(
-      ([, p]) => p.title.toLowerCase() === query.toLowerCase(),
+    const all = { ...this.people, ...this.units };
+    const entry = Object.entries(all).find(
+      ([, n]) => n.title.toLowerCase() === query.toLowerCase(),
     );
     if (entry) return { id: entry[0], ...entry[1] };
     return null;
   }
 
-  async getRelatives(person: GraphNode): Promise<ExpansionResult> {
-    const relations = this.relations[String(person.id)] ?? [];
+  async getRelatives(node: GraphNode): Promise<ExpansionResult> {
+    const relations = this.relations[String(node.id)] ?? [];
     const nodes: GraphNode[] = [];
     const links: GraphLink[] = [];
     const seen = new Set<string>();
 
     for (const rel of relations) {
-      const target = this.people[rel.targetId];
+      const target = this.lookup(rel.targetId);
       if (!target) continue;
 
       const targetNode: GraphNode = {
         id: rel.targetId,
         ...target,
-        kind: target.kind ?? DEFAULT_KIND,
       };
 
       // Add node only once
@@ -58,10 +60,10 @@ export class StaticJsonProvider implements GenealogyDataProvider {
       }
 
       // Link source -> target
-      const linkId = `${String(person.id)}-${rel.label}-${rel.targetId}`;
+      const linkId = `${String(node.id)}-${rel.label}-${rel.targetId}`;
       links.push({
         id: linkId,
-        source: person.id,
+        source: node.id,
         target: rel.targetId,
         label: rel.label,
         evidence: { kind: 'gedcom' },

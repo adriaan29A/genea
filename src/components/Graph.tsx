@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import type { GraphNode, GraphLink } from '../types';
+import { computeGenerations, generationY, nodeYear, yearX } from '../utils/layout';
 
 export interface GraphHandle {
   fitToView: () => void;
@@ -17,17 +18,11 @@ export interface GraphProps {
   onLinkClick?: (event: MouseEvent, link: GraphLink) => void;
 }
 
-// Person / node colors by kind
+// Node colors: unit nodes are rose, person nodes blue (or amber when no photo)
 function getNodeColor(kind: string | undefined, hasImage: boolean): string {
+  if (kind === 'unit') return '#f43f5e';
   if (hasImage) return '#3b82f6';
-  switch (kind) {
-    case 'self': return '#ef4444';
-    case 'ancestor': return '#f59e0b';
-    case 'spouse': return '#ec4899';
-    case 'descendant': return '#10b981';
-    case 'sibling': return '#8b5cf6';
-    default: return '#3b82f6';
-  }
+  return '#f59e0b';
 }
 
 /**
@@ -61,8 +56,6 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
   const focusExists = focusId ? nodes.some((n) => n.id === focusId) : false;
   const effectiveFocused = focusExists ? activeFocusNode : null;
 
-  const isAtomicNode = useMemo(() => (node: GraphNode) => node.kind === 'self' || node.kind === 'descendant', []);
-
   // ---- Drag helpers -----------------------------------------------------
   function dragstarted(event: d3.D3DragEvent<SVGGElement, GraphNode, GraphNode>, d: GraphNode) {
     if (!event.active) simulationRef.current?.alphaTarget(0.3).restart();
@@ -80,9 +73,10 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
   }
 
   // ---- Node dimensions --------------------------------------------------
+  // Unit nodes are diamonds; person nodes are circles. All can carry a photo.
   const getNodeDimensions = (node: GraphNode): { w: number; h: number; r: number; type: string } => {
-    if (isAtomicNode(node)) return { w: 48, h: 48, r: 55, type: 'circle' };
-    return { w: 60, h: 60, r: 60, type: 'box' };
+    if (node.kind === 'unit') return { w: 44, h: 44, r: 50, type: 'diamond' };
+    return { w: 48, h: 48, r: 55, type: 'circle' };
   };
 
   const getNodeRadiusForBounds = (n: GraphNode) => {
@@ -161,6 +155,8 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
         .force('link', d3.forceLink<GraphNode, GraphLink>(links).id((d) => String(d.id)).distance(100))
         .force('charge', d3.forceManyBody().strength(-300))
         .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('y', d3.forceY<GraphNode>(0).strength(0.08))
+        .force('x', d3.forceX<GraphNode>(0).strength(0.04))
         .velocityDecay(0.6)
         .alphaDecay(0.02);
     }
@@ -194,6 +190,39 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     sim.force('center', d3.forceCenter(width / 2, height / 2));
     sim.nodes(nodes);
     sim.force('link', d3.forceLink<GraphNode, GraphLink>(validLinks).id((d) => String(d.id)).distance(100));
+
+    // ---- Time-based layout: generation bands (y) + year ordering (x) ----
+    // Root is the first person node (the seed). Compute generations via BFS.
+    const rootNode = nodes.find((n) => n.kind === 'person');
+    if (rootNode) {
+      const gens = computeGenerations(nodes, validLinks, rootNode.id);
+      const years = nodes.map(nodeYear).filter((y) => y > 0);
+      const minYear = years.length ? Math.min(...years) : 0;
+      const maxYear = years.length ? Math.max(...years) : 0;
+
+      // Seed new nodes (no position yet) at their generation band + year slot
+      // so the simulation starts near the correct time-disambiguated position.
+      for (const n of nodes) {
+        if (n.x === undefined || n.y === undefined) {
+          const g = gens.get(String(n.id)) ?? 0;
+          n.x = yearX(nodeYear(n), minYear, maxYear);
+          n.y = generationY(g);
+        }
+      }
+
+      sim.force(
+        'y',
+        d3
+          .forceY<GraphNode>((d) => generationY(gens.get(String(d.id)) ?? 0))
+          .strength(0.25),
+      );
+      sim.force(
+        'x',
+        d3
+          .forceX<GraphNode>((d) => yearX(nodeYear(d), minYear, maxYear))
+          .strength(0.08),
+      );
+    }
 
     // Wide invisible hit-area paths for forgiving link clicking
     const linkHitSel = d3Container.selectAll<SVGPathElement, GraphLink>('.link-hit').data(validLinks, (d) => d.id);
@@ -249,10 +278,10 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
           .on('end', dragended),
       );
 
-    // Circle (atomic / leaf person)
+    // Circle (person node)
     nodeEnter.append('circle').attr('class', 'node-circle');
-    // Rounded rect (has-children person)
-    nodeEnter.append('rect').attr('class', 'node-rect').attr('rx', 8).attr('ry', 8);
+    // Diamond (unit node)
+    nodeEnter.append('path').attr('class', 'node-diamond');
     // Image
     nodeEnter.append('image');
     // Label
@@ -312,18 +341,20 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
       g.style('filter', isFocused ? 'drop-shadow(0 0 6px rgba(99,102,241,0.8))' : 'none');
 
       const hasImage = !!d.imageUrl;
-      let color = getNodeColor(d.kind, hasImage);
+      const color = getNodeColor(d.kind, hasImage);
 
       g.select<SVGCircleElement>('.node-circle').style('display', 'none');
-      g.select<SVGRectElement>('.node-rect').style('display', 'none');
+      g.select<SVGPathElement>('.node-diamond').style('display', 'none');
       g.select('image').style('display', 'none');
       g.select('.spinner-group').style('display', 'none');
 
-      if (dims.type === 'circle') {
+      if (dims.type === 'diamond') {
+        // Unit node: diamond shape, photo clipped inside if present
         const r = dims.w / 2;
-        g.select<SVGCircleElement>('.node-circle')
+        const dPath = `M0,${-r} L${r},0 L0,${r} L${-r},0 Z`;
+        g.select<SVGPathElement>('.node-diamond')
           .style('display', 'block')
-          .attr('r', r)
+          .attr('d', dPath)
           .attr('fill', color)
           .attr('stroke', isFocused ? '#6366f1' : '#fff')
           .attr('stroke-width', isFocused ? 3 : 2);
@@ -347,14 +378,11 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
             .text(line),
         );
       } else {
-        const w = dims.w;
-        const h = dims.h;
-        g.select<SVGRectElement>('.node-rect')
+        // Person node: circle, photo clipped inside if present
+        const r = dims.w / 2;
+        g.select<SVGCircleElement>('.node-circle')
           .style('display', 'block')
-          .attr('width', w)
-          .attr('height', h)
-          .attr('x', -w / 2)
-          .attr('y', -h / 2)
+          .attr('r', r)
           .attr('fill', color)
           .attr('stroke', isFocused ? '#6366f1' : '#fff')
           .attr('stroke-width', isFocused ? 3 : 2);
@@ -362,20 +390,15 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
         g.select('image')
           .style('display', hasImage ? 'block' : 'none')
           .attr('href', d.imageUrl || '')
-          .attr('x', -w / 2)
-          .attr('y', -h / 2)
-          .attr('width', w)
-          .attr('height', h)
+          .attr('x', -r)
+          .attr('y', -r)
+          .attr('width', r * 2)
+          .attr('height', r * 2)
           .attr('preserveAspectRatio', 'xMidYMid slice');
 
-        g.select<SVGTextElement>('.node-label')
-          .style('display', 'block')
-          .text(null)
-          .attr('y', h / 2 + 15)
-          .attr('pointer-events', 'none');
+        const labelText = g.select<SVGTextElement>('.node-label').style('display', 'block').text(null).attr('y', r + 15);
         wrapText(d.title, 90).forEach((line, i) =>
-          g
-            .select('.node-label')
+          labelText
             .append('tspan')
             .attr('x', 0)
             .attr('dy', i === 0 ? 0 : '1.2em')

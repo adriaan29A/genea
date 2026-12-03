@@ -1,66 +1,88 @@
 {
   "people": {
-    "p1": {
+    "@I1@": {
       "title": "Ada Lovelace",
-      "kind": "self",
+      "kind": "person",
       "givenName": "Ada",
       "surname": "Lovelace",
       "birthYear": 1815,
       "deathYear": 1852
     },
-    "p2": {
+    "@I2@": {
       "title": "Lord Byron",
-      "kind": "ancestor",
+      "kind": "person",
       "givenName": "George Gordon",
       "surname": "Byron",
       "birthYear": 1788,
       "deathYear": 1824
     },
-    "p3": {
+    "@I3@": {
       "title": "Anne Isabella Milbanke",
-      "kind": "ancestor",
+      "kind": "person",
       "givenName": "Anne Isabella",
       "surname": "Milbanke",
       "birthYear": 1792,
       "deathYear": 1860
     },
-    "p4": {
+    "@I4@": {
       "title": "William King-Noel, 1st Earl of Lovelace",
-      "kind": "spouse",
+      "kind": "person",
       "givenName": "William",
       "surname": "King-Noel",
       "birthYear": 1805,
       "deathYear": 1893
     },
-    "p5": {
+    "@I5@": {
       "title": "Byron King-Noel, Viscount Ockham",
-      "kind": "descendant",
+      "kind": "person",
       "givenName": "Byron",
       "surname": "King-Noel",
       "birthYear": 1836,
       "deathYear": 1862
     },
-    "p6": {
+    "@I6@": {
       "title": "Anne Blunt, 15th Baroness Wentworth",
-      "kind": "descendant",
+      "kind": "person",
       "givenName": "Anne",
       "surname": "Blunt",
       "birthYear": 1837,
       "deathYear": 1917
     }
   },
+  "units": {
+    "@F1@": {
+      "title": "Byron × Milbanke",
+      "kind": "unit",
+      "unitKind": "marriage",
+      "startYear": 1815
+    },
+    "@F2@": {
+      "title": "Ada × King-Noel",
+      "kind": "unit",
+      "unitKind": "marriage",
+      "startYear": 1835
+    }
+  },
   "relations": {
-    "p1": [
-      { "targetId": "p2", "label": "parent" },
-      { "targetId": "p3", "label": "parent" },
-      { "targetId": "p4", "label": "spouse" },
-      { "targetId": "p5", "label": "child" },
-      { "targetId": "p6", "label": "child" }
+    "@I1@": [
+      { "targetId": "@F1@", "label": "child-of" },
+      { "targetId": "@F2@", "label": "spouse-in" }
     ],
-    "p2": [{ "targetId": "p1", "label": "child" }],
-    "p3": [{ "targetId": "p1", "label": "child" }],
-    "p4": [{ "targetId": "p1", "label": "spouse" }],
-    "p5": [{ "targetId": "p1", "label": "parent" }],
-    "p6": [{ "targetId": "p1", "label": "parent" }]
+    "@I2@": [{ "targetId": "@F1@", "label": "spouse-in" }],
+    "@I3@": [{ "targetId": "@F1@", "label": "spouse-in" }],
+    "@I4@": [{ "targetId": "@F2@", "label": "spouse-in" }],
+    "@I5@": [{ "targetId": "@F2@", "label": "child-of" }],
+    "@I6@": [{ "targetId": "@F2@", "label": "child-of" }],
+    "@F1@": [
+      { "targetId": "@I1@", "label": "child" },
+      { "targetId": "@I2@", "label": "spouse" },
+      { "targetId": "@I3@", "label": "spouse" }
+    ],
+    "@F2@": [
+      { "targetId": "@I1@", "label": "spouse" },
+      { "targetId": "@I4@", "label": "spouse" },
+      { "targetId": "@I5@", "label": "child" },
+      { "targetId": "@I6@", "label": "child" }
+    ]
   }
 }
