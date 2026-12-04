@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useState } from 'react';
+import { parseGedzip } from '../utils/gedzip';
+import { saveTree, saveMediaBatch, loadTree, clearAll, type PersistedTree } from '../utils/indexeddb';
+import type { GedcomData } from '../utils/gedcom';
+import type { MediaManifest } from '../types/media';
+
+/**
+ * Genealogy import hook.
+ *
+ * Handles the single-file GEDZIP import flow:
+ *   1. User picks a .gdz (or drops it)
+ *   2. Parse it (GEDCOM + manifest + media)
+ *   3. Persist to IndexedDB (tree + media blobs)
+ *   4. Expose the loaded tree for the provider
+ *
+ * On mount:
+ *   - If a tree was previously imported, restore it from IndexedDB.
+ *   - Otherwise, if a bundled `gedzip.gdz` resource exists, seed from it
+ *     (no prompt). If neither, the user is prompted as usual.
+ */
+
+export interface ImportState {
+  /** Parsed GEDCOM data, or null if nothing imported yet. */
+  gedcom: GedcomData | null;
+  /** Media manifest, or null. */
+  manifest: MediaManifest | null;
+  /** True while an import is in progress. */
+  importing: boolean;
+  /** Error message from the last import attempt. */
+  error: string | null;
+  /** True if a tree was restored from IndexedDB on mount. */
+  restored: boolean;
+}
+
+export interface UseGeneaImportResult extends ImportState {
+  /** Import a .gdz file (from a picker or drop). */
+  importGedzip: (file: File) => Promise<boolean>;
+  /** Flush all persisted data and reset to the sample tree. */
+  flush: () => Promise<void>;
+}
+
+/** Path to the bundled GEDZIP resource (if present in the build). */
+const BUNDLED_GEDZIP_URL = `${import.meta.env.BASE_URL}gedzip.gdz`;
+
+export function useGeneaImport(): UseGeneaImportResult {
+  const [gedcom, setGedcom] = useState<GedcomData | null>(null);
+  const [manifest, setManifest] = useState<MediaManifest | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+
+  /** Persist a parsed GEDZIP result to IndexedDB and expose it. */
+  const persistAndSet = useCallback(async (buffer: ArrayBuffer) => {
+    const result = await parseGedzip(buffer);
+    const tree: PersistedTree = {
+      gedcom: result.gedcom,
+      manifest: result.manifest,
+      importedAt: Date.now(),
+    };
+    await saveTree(tree);
+    await saveMediaBatch(result.media.map((m) => ({ path: m.path, blob: m.blob })));
+    setGedcom(result.gedcom);
+    setManifest(result.manifest);
+    setRestored(false);
+    return result;
+  }, []);
+
+  // On mount: restore from IndexedDB, else seed from bundled gedzip.gdz.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const tree = await loadTree();
+        if (cancelled) return;
+        if (tree) {
+          setGedcom(tree.gedcom);
+          setManifest(tree.manifest);
+          setRestored(true);
+          return;
+        }
+      } catch (e) {
+        console.warn('[Import] restore failed', e);
+      }
+
+      // No persisted tree — try the bundled resource (may 404 if absent).
+      try {
+        const res = await fetch(BUNDLED_GEDZIP_URL);
+        if (cancelled) return;
+        if (res.ok) {
+          const buffer = await res.arrayBuffer();
+          // Guard: dev servers may return an HTML fallback for missing files.
+          // A real GEDZIP is a ZIP (starts with "PK").
+          if (buffer.byteLength > 4 && new TextDecoder().decode(buffer.slice(0, 4)).startsWith('PK')) {
+            await persistAndSet(buffer);
+          }
+        }
+      } catch (e) {
+        console.warn('[Import] bundled gedzip.gdz not available', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [persistAndSet]);
+
+  const importGedzip = useCallback(async (file: File): Promise<boolean> => {
+    setImporting(true);
+    setError(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      await persistAndSet(buffer);
+      return true;
+    } catch (e) {
+      console.error('[Import] failed', e);
+      setError(e instanceof Error ? e.message : 'Failed to import GEDZIP');
+      return false;
+    } finally {
+      setImporting(false);
+    }
+  }, [persistAndSet]);
+
+  const flush = useCallback(async () => {
+    await clearAll();
+    setGedcom(null);
+    setManifest(null);
+    setRestored(false);
+  }, []);
+
+  return { gedcom, manifest, importing, error, restored, importGedzip, flush };
+}

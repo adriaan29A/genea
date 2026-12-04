@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import * as d3 from 'd3';
 import type { GraphNode, GraphLink } from '../types';
 import { computeGenerations, generationY, nodeYear, yearX } from '../utils/layout';
+import { NodeContextMenu, type ContextMenuItem } from './NodeContextMenu';
 
 export interface GraphHandle {
   fitToView: () => void;
@@ -16,6 +17,8 @@ export interface GraphProps {
   selectedNode?: GraphNode | null;
   onNodeClick?: (event: MouseEvent, node: GraphNode) => void;
   onLinkClick?: (event: MouseEvent, link: GraphLink) => void;
+  /** Build the context-menu items for a right-clicked node. */
+  onNodeContextMenu?: (node: GraphNode) => ContextMenuItem[];
 }
 
 // Node colors: unit nodes are rose, person nodes blue (or amber when no photo)
@@ -41,6 +44,7 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     selectedNode = null,
     onNodeClick,
     onLinkClick,
+    onNodeContextMenu,
   } = props;
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -49,6 +53,12 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null);
   const [hoveredLinkId, setHoveredLinkId] = useState<string | number | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    node: GraphNode;
+    x: number;
+    y: number;
+    items: ContextMenuItem[];
+  } | null>(null);
 
   // Unified highlighting from either click (selectedNode prop) or internal focus
   const activeFocusNode = selectedNode;
@@ -300,6 +310,13 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
         event.stopPropagation();
         onNodeClick?.(event, d);
       })
+      .on('contextmenu', (event, d) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!onNodeContextMenu) return;
+        const items = onNodeContextMenu(d);
+        setContextMenu({ node: d, x: event.clientX, y: event.clientY, items });
+      })
       .on('mouseenter', (_event, d) => setHoveredNode(d))
       .on('mouseleave', () => setHoveredNode(null));
 
@@ -449,6 +466,13 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
       <svg ref={svgRef} width={effectiveWidth} height={effectiveHeight} style={{ display: 'block' }}>
         <g ref={zoomGroupRef} />
       </svg>
+      <NodeContextMenu
+        node={contextMenu?.node ?? null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={contextMenu?.items ?? []}
+        onClose={() => setContextMenu(null)}
+      />
       <style>{`
         .node-label { pointer-events: none; }
         .link-hit { cursor: pointer; }
