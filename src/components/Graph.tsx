@@ -99,10 +99,17 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     return null;
   };
 
+  // ---- Resize handling (declared early so fit/center can use it) --------
+  const windowSize = useWindowSize();
+  const effectiveWidth = width || windowSize.width;
+  const effectiveHeight = height || windowSize.height;
+
   // ---- Fit graph to view ------------------------------------------------
   const fitGraphInView = () => {
     if (!svgRef.current || !zoomBehaviorRef.current || !nodes.length) return;
-    const pad = Math.max(32, 0.04 * Math.min(width, height));
+    const vw = effectiveWidth;
+    const vh = effectiveHeight;
+    const pad = Math.max(32, 0.04 * Math.min(vw, vh));
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let any = false;
 
@@ -116,19 +123,20 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
       minY = Math.min(minY, p.y - r);
       maxY = Math.max(maxY, p.y + r);
     }
-    if (!any || !Number.isFinite(minX)) return;
+    if (!any || !Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) return;
 
     const graphW = Math.max(1, maxX - minX);
     const graphH = Math.max(1, maxY - minY);
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
 
-    let k = Math.min((width - 2 * pad) / graphW, (height - 2 * pad) / graphH);
-    if (graphW < 0.4 * width && graphH < 0.4 * height) k = Math.min(k, 1.4);
+    let k = Math.min((vw - 2 * pad) / graphW, (vh - 2 * pad) / graphH);
+    // Never zoom in past ~1.4× for a tiny graph (avoid "magnify one card")
+    if (graphW < 0.4 * vw && graphH < 0.4 * vh) k = Math.min(k, 1.4);
     k = Math.min(4, Math.max(0.1, k));
 
     const svg = d3.select(svgRef.current);
-    const transform = d3.zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-midX, -midY);
+    const transform = d3.zoomIdentity.translate(vw / 2, vh / 2).scale(k).translate(-midX, -midY);
     svg.transition().duration(800).call(zoomBehaviorRef.current.transform, transform);
   };
 
@@ -140,7 +148,7 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     const targetY = node.fy ?? node.y ?? 0;
     const k = scale ?? currentTransform.k;
     const transform = d3.zoomIdentity
-      .translate(width / 2, height / 2)
+      .translate(effectiveWidth / 2, effectiveHeight / 2)
       .scale(k)
       .translate(-targetX, -targetY);
     d3.select(svgRef.current).transition().duration(600).call(zoomBehaviorRef.current.transform, transform);
@@ -450,17 +458,27 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
   const prevLen = useRef(0);
   useEffect(() => {
     if (nodes.length > 0 && prevLen.current === 0) {
-      // wait a tick for simulation to place nodes
-      setTimeout(fitGraphInView, 100);
+      const sim = simulationRef.current;
+      if (!sim) return;
+      // Fit when the simulation settles — nodes are in final positions.
+      // Fitting earlier (100ms) catches nodes mid-fling with extreme
+      // transient positions, producing a degenerate zoom-out.
+      const onEnd = () => {
+        fitGraphInView();
+      };
+      sim.on('end', onEnd);
+      // Safety net: if the simulation never emits 'end' (e.g. alphaTarget
+      // keeps it alive), fit after a generous delay.
+      const timer = window.setTimeout(fitGraphInView, 5000);
+      return () => {
+        sim.on('end', null);
+        window.clearTimeout(timer);
+      };
     }
     prevLen.current = nodes.length;
   }, [nodes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Resize handling ---------------------------------------------------
-  const windowSize = useWindowSize();
-  const effectiveWidth = width || windowSize.width;
-  const effectiveHeight = height || windowSize.height;
-
   return (
     <div style={{ width: effectiveWidth, height: effectiveHeight, position: 'relative' }}>
       <svg ref={svgRef} width={effectiveWidth} height={effectiveHeight} style={{ display: 'block' }}>
