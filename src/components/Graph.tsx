@@ -28,6 +28,9 @@ function getNodeColor(kind: string | undefined, hasImage: boolean): string {
   return '#f59e0b';
 }
 
+/** Sanitize an id for use in SVG clipPath ids. */
+const safeId = (id: string | number) => String(id).replace(/[^a-zA-Z0-9-_]/g, '_');
+
 /**
  * Force-directed genealogy graph.
  *
@@ -300,8 +303,14 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     nodeEnter.append('circle').attr('class', 'node-circle');
     // Diamond (unit node)
     nodeEnter.append('path').attr('class', 'node-diamond');
-    // Image
+    // Image (clipped to the node shape)
     nodeEnter.append('image');
+    // Clip paths for image clipping (circle for persons, diamond for units)
+    const clipDefs = nodeEnter.append('defs');
+    const clipCircle = clipDefs.append('clipPath').attr('id', (d) => `clip-circle-${safeId(d.id)}`);
+    clipCircle.append('circle');
+    const clipDiamond = clipDefs.append('clipPath').attr('id', (d) => `clip-diamond-${safeId(d.id)}`);
+    clipDiamond.append('path');
     // Label
     nodeEnter
       .append('text')
@@ -384,6 +393,8 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
           .attr('stroke', isFocused ? '#6366f1' : '#fff')
           .attr('stroke-width', isFocused ? 3 : 2);
 
+        // Clip the image to the diamond shape
+        g.select(`#clip-diamond-${safeId(d.id)}`).select('path').attr('d', dPath);
         g.select('image')
           .style('display', hasImage ? 'block' : 'none')
           .attr('href', d.imageUrl || '')
@@ -391,7 +402,8 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
           .attr('y', -r)
           .attr('width', r * 2)
           .attr('height', r * 2)
-          .attr('preserveAspectRatio', 'xMidYMid slice');
+          .attr('preserveAspectRatio', 'xMidYMid slice')
+          .attr('clip-path', `url(#clip-diamond-${safeId(d.id)})`);
 
         const labelText = g.select<SVGTextElement>('.node-label').style('display', 'block').text(null).attr('y', r + 15);
         wrapText(d.title, 90).forEach((line, i) =>
@@ -412,6 +424,8 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
           .attr('stroke', isFocused ? '#6366f1' : '#fff')
           .attr('stroke-width', isFocused ? 3 : 2);
 
+        // Clip the image to the circle shape
+        g.select(`#clip-circle-${safeId(d.id)}`).select('circle').attr('r', r);
         g.select('image')
           .style('display', hasImage ? 'block' : 'none')
           .attr('href', d.imageUrl || '')
@@ -419,7 +433,8 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
           .attr('y', -r)
           .attr('width', r * 2)
           .attr('height', r * 2)
-          .attr('preserveAspectRatio', 'xMidYMid slice');
+          .attr('preserveAspectRatio', 'xMidYMid slice')
+          .attr('clip-path', `url(#clip-circle-${safeId(d.id)})`);
 
         const labelText = g.select<SVGTextElement>('.node-label').style('display', 'block').text(null).attr('y', r + 15);
         wrapText(d.title, 90).forEach((line, i) =>
