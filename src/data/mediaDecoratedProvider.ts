@@ -4,23 +4,33 @@ import type { MediaManifestStore } from '../utils/mediaManifest';
 import { loadMediaUrl } from '../utils/indexeddb';
 
 /**
+ * Resolves a media path (from manifest or GEDCOM FILE) to a displayable URL.
+ * Paths may be hosted URLs or paths inside the GEDZIP (stored in IndexedDB).
+ */
+async function resolveMediaPath(path: string): Promise<string | null> {
+  if (/^https?:\/\//.test(path)) return path;
+  return loadMediaUrl(path);
+}
+
+/**
  * Wraps a GenealogyDataProvider and decorates every returned node with
- * `imageUrl` from the media manifest, resolving the manifest's media path
- * against IndexedDB (where GEDZIP media blobs are stored).
+ * `imageUrl`.
  *
  * Resolution order:
  *   1. Node already has imageUrl → keep it
- *   2. Manifest has an entry for the node's XREF ID → resolve its `primary`
- *      path against IndexedDB → object URL
- *   3. Otherwise → no image (imageChecked = true)
+ *   2. Media manifest has an entry for the node's XREF ID → use it
+ *   3. GEDCOM OBJE/FILE associations (personMedia) → use the first file
+ *   4. Otherwise → no image (imageChecked = true)
  *
- * The graph layer never knows about the manifest or IndexedDB — it just sees
- * nodes with imageUrl set.
+ * The graph layer never knows about the manifest, GEDCOM media, or IndexedDB —
+ * it just sees nodes with imageUrl set.
  */
 export class MediaDecoratedProvider implements GenealogyDataProvider {
   constructor(
     private inner: GenealogyDataProvider,
-    private media: MediaManifestStore,
+    private media: MediaManifestStore | null,
+    /** personId → media file paths from GEDCOM OBJE records. */
+    private gedcomMedia: Record<string, string[]> = {},
   ) {}
 
   async findRoot(query: string): Promise<GraphNode | null> {
@@ -34,20 +44,30 @@ export class MediaDecoratedProvider implements GenealogyDataProvider {
     return { nodes, links: result.links };
   }
 
-  /** Attach imageUrl from the manifest, resolving against IndexedDB. */
+  /** Attach imageUrl from manifest or GEDCOM media, resolving against IndexedDB. */
   private async decorate(node: GraphNode): Promise<GraphNode> {
     if (node.imageUrl) return node;
-    const kind = node.kind === 'unit' ? 'unit' : 'person';
-    const lookup = this.media.lookup(String(node.id), kind);
-    if (!lookup.entry) return { ...node, imageChecked: true };
 
-    const path = lookup.entry.thumb ?? lookup.entry.primary;
-    // Path may be a URL already (hosted media) or a path inside the GEDZIP.
-    if (/^https?:\/\//.test(path)) {
-      return { ...node, imageUrl: path, imageChecked: true };
+    // 1. Manifest (override)
+    if (this.media) {
+      const kind = node.kind === 'unit' ? 'unit' : 'person';
+      const lookup = this.media.lookup(String(node.id), kind);
+      if (lookup.entry) {
+        const path = lookup.entry.thumb ?? lookup.entry.primary;
+        const url = await resolveMediaPath(path);
+        if (url) return { ...node, imageUrl: url, imageChecked: true };
+      }
     }
-    const url = await loadMediaUrl(path);
-    if (!url) return { ...node, imageChecked: true };
-    return { ...node, imageUrl: url, imageChecked: true };
+
+    // 2. GEDCOM OBJE/FILE associations (person nodes only)
+    if (node.kind === 'person') {
+      const files = this.gedcomMedia[String(node.id)] ?? [];
+      for (const file of files) {
+        const url = await resolveMediaPath(file);
+        if (url) return { ...node, imageUrl: url, imageChecked: true };
+      }
+    }
+
+    return { ...node, imageChecked: true };
   }
 }

@@ -29,6 +29,10 @@ export interface GedcomData {
   people: Record<string, Omit<GraphNode, 'id'>>;
   units: Record<string, Omit<GraphNode, 'id'>>;
   relations: Record<string, { targetId: string; label: string }[]>;
+  /** OBJE records: objId → { file, form }. */
+  media: Record<string, { file: string; form?: string }>;
+  /** Person → media file paths (from OBJE links under INDI records). */
+  personMedia: Record<string, string[]>;
 }
 
 /** A parsed GEDCOM line: level, tag, xref (optional), value (optional). */
@@ -86,6 +90,8 @@ export function parseGedcom(text: string): GedcomData {
   const people: GedcomData['people'] = {};
   const units: GedcomData['units'] = {};
   const relations: GedcomData['relations'] = {};
+  const media: GedcomData['media'] = {};
+  const personMedia: GedcomData['personMedia'] = {};
 
   /** Add a relation, deduping identical (targetId, label) pairs. */
   const addRelation = (from: string, targetId: string, label: string) => {
@@ -140,6 +146,15 @@ export function parseGedcom(text: string): GedcomData {
           } else if (s.tag === 'FAMC') {
             const famId = s.value;
             if (famId) addRelation(xref, famId, 'child-of');
+          } else if (s.tag === 'OBJE') {
+            // Link to a multimedia record: 1 OBJE @M00003@
+            const objId = s.value;
+            if (objId) {
+              // Resolve the file path later (OBJE records parsed separately);
+              // store the reference for now.
+              if (!personMedia[xref]) personMedia[xref] = [];
+              if (!personMedia[xref].includes(objId)) personMedia[xref].push(objId);
+            }
           } else if (s.tag === 'BIRT' || s.tag === 'DEAT') {
             // Look ahead for DATE / PLAC children
             let kk = k + 1;
@@ -215,6 +230,21 @@ export function parseGedcom(text: string): GedcomData {
         addRelation(xref, wife, 'spouse');
         addRelation(wife, xref, 'spouse-in');
       }
+    } else if (tag === 'OBJE' && xref) {
+      // Multimedia record: 0 @M00001@ OBJE / 1 FILE DadOnBike.jpg / 2 FORM jpg
+      const sub: GedLine[] = [];
+      let j = i + 1;
+      while (j < lines.length && lines[j].level > 0) {
+        sub.push(lines[j]);
+        j++;
+      }
+      let file = '';
+      let form = '';
+      for (const s of sub) {
+        if (s.level === 1 && s.tag === 'FILE') file = s.value ?? '';
+        else if (s.level === 2 && s.tag === 'FORM') form = s.value ?? '';
+      }
+      if (file) media[xref] = { file, form: form || undefined };
     }
 
     // Advance to next level-0
@@ -222,5 +252,15 @@ export function parseGedcom(text: string): GedcomData {
     i++;
   }
 
-  return { people, units, relations };
+  // Resolve personMedia references (OBJE ids) to actual file paths.
+  for (const [personId, refs] of Object.entries(personMedia)) {
+    const resolved: string[] = [];
+    for (const ref of refs) {
+      const m = media[ref];
+      if (m?.file) resolved.push(m.file);
+    }
+    personMedia[personId] = resolved;
+  }
+
+  return { people, units, relations, media, personMedia };
 }

@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Source data (media lives in local archives, not git)
+data/media/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

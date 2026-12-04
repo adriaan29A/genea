@@ -30,10 +30,9 @@ function App() {
   const provider = useMemo<GenealogyDataProvider>(() => {
     if (importState.gedcom) {
       const base = new GedcomProvider(importState.gedcom);
-      if (importState.manifest) {
-        return new MediaDecoratedProvider(base, createMediaStore(importState.manifest));
-      }
-      return base;
+      // Manifest (if present) overrides; GEDCOM OBJE/FILE associations fill in.
+      const manifestStore = importState.manifest ? createMediaStore(importState.manifest) : null;
+      return new MediaDecoratedProvider(base, manifestStore, importState.gedcom.personMedia);
     }
     return fallbackProvider;
   }, [importState.gedcom, importState.manifest]);
@@ -73,8 +72,14 @@ function App() {
   // Seed the graph with the root person and expand once when the provider changes.
   useEffect(() => {
     let cancelled = false;
+    // Clear any previous graph state immediately.
+    setGraphData({ nodes: [], links: [] });
     (async () => {
-      const root = await provider.findRoot('@I1@');
+      // Root: the first person in the imported data, or the sample root.
+      const rootId = importState.gedcom
+        ? Object.keys(importState.gedcom.people)[0]
+        : '@I1@';
+      const root = await provider.findRoot(rootId);
       if (!root || cancelled) return;
       setGraphData({ nodes: [root], links: [] });
       await expandNode(root, true);
@@ -82,7 +87,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [provider]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [provider, importState.gedcom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>
