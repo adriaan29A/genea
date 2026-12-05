@@ -50,13 +50,16 @@ export function useGeneaImport(): UseGeneaImportResult {
   const [restored, setRestored] = useState(false);
 
   /** Persist a parsed GEDZIP result to IndexedDB and expose it. */
-  const persistAndSet = useCallback(async (buffer: ArrayBuffer) => {
+  const persistAndSet = useCallback(async (buffer: ArrayBuffer, source: 'bundled' | 'user') => {
     const result = await parseGedzip(buffer);
     const tree: PersistedTree = {
       gedcom: result.gedcom,
       manifest: result.manifest,
       importedAt: Date.now(),
+      source,
     };
+    // Purge any previous tree + media before saving the new one.
+    await clearAll();
     await saveTree(tree);
     await saveMediaBatch(result.media.map((m) => ({ path: m.path, blob: m.blob })));
     setGedcom(result.gedcom);
@@ -69,20 +72,23 @@ export function useGeneaImport(): UseGeneaImportResult {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      let stored: PersistedTree | null = null;
       try {
-        const tree = await loadTree();
-        if (cancelled) return;
-        if (tree) {
-          setGedcom(tree.gedcom);
-          setManifest(tree.manifest);
-          setRestored(true);
-          return;
-        }
+        stored = await loadTree();
       } catch (e) {
         console.warn('[Import] restore failed', e);
       }
+      if (cancelled) return;
 
-      // No persisted tree — try the bundled resource (may 404 if absent).
+      // A user-imported tree is authoritative across restarts.
+      if (stored && stored.source === 'user') {
+        setGedcom(stored.gedcom);
+        setManifest(stored.manifest);
+        setRestored(true);
+        return;
+      }
+
+      // Otherwise (no tree, or a stale bundled tree), try the bundled resource.
       try {
         const res = await fetch(BUNDLED_GEDZIP_URL);
         if (cancelled) return;
@@ -91,7 +97,7 @@ export function useGeneaImport(): UseGeneaImportResult {
           // Guard: dev servers may return an HTML fallback for missing files.
           // A real GEDZIP is a ZIP (starts with "PK").
           if (buffer.byteLength > 4 && new TextDecoder().decode(buffer.slice(0, 4)).startsWith('PK')) {
-            await persistAndSet(buffer);
+            await persistAndSet(buffer, 'bundled');
           }
         }
       } catch (e) {
@@ -108,7 +114,7 @@ export function useGeneaImport(): UseGeneaImportResult {
     setError(null);
     try {
       const buffer = await file.arrayBuffer();
-      await persistAndSet(buffer);
+      await persistAndSet(buffer, 'user');
       return true;
     } catch (e) {
       console.error('[Import] failed', e);
