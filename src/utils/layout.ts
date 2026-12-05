@@ -23,6 +23,11 @@ export function nodeYear(node: GraphNode): number {
   return node.birthYear ?? 0;
 }
 
+/** True if the node has a usable year for horizontal ordering. */
+export function hasYear(node: GraphNode): boolean {
+  return nodeYear(node) > 0;
+}
+
 /**
  * Compute generation index for every node reachable from the root.
  *
@@ -103,4 +108,23 @@ export function yearX(year: number, minYear: number, maxYear: number, span = 800
   if (maxYear <= minYear) return 0;
   const t = (year - minYear) / (maxYear - minYear);
   return (t - 0.5) * span;
+}
+
+/**
+ * Compute the horizontal target for a node, handling undated nodes.
+ *
+ * Undated nodes (year 0) are placed at the median year position rather than
+ * the range edge, so they don't get flung to the extreme left/right.
+ */
+export function nodeX(
+  node: GraphNode,
+  minYear: number,
+  maxYear: number,
+  medianYear: number,
+  span = 800,
+): number {
+  const y = nodeYear(node);
+  if (y > 0) return yearX(y, minYear, maxYear, span);
+  // Undated: place at the median year position (middle of the visible range)
+  return yearX(medianYear, minYear, maxYear, span);
 }

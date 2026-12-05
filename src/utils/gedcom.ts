@@ -214,10 +214,9 @@ export function parseGedcom(text: string): GedcomData {
         }
       }
 
-      // Build unit title from spouse names
-      const husbName = husband ? nameFromGedcom(people[husband]?.title) : '';
-      const wifeName = wife ? nameFromGedcom(people[wife]?.title) : '';
-      unit.title = [husbName, wifeName].filter(Boolean).join(' × ') || 'Family';
+      // Store spouse IDs for title resolution in a second pass (people may
+      // be defined later in the file than the FAM record).
+      unit.meta = { husbandId: husband || undefined, wifeId: wife || undefined };
       if (startYear !== undefined) unit.startYear = startYear;
       units[xref] = unit;
 
@@ -260,6 +259,16 @@ export function parseGedcom(text: string): GedcomData {
       if (m?.file) resolved.push(m.file);
     }
     personMedia[personId] = resolved;
+  }
+
+  // Second pass: resolve unit titles from spouse names (people may be
+  // defined after the FAM record in the file).
+  for (const unit of Object.values(units)) {
+    const meta = unit.meta as { husbandId?: string; wifeId?: string } | undefined;
+    const husbName = meta?.husbandId ? nameFromGedcom(people[meta.husbandId]?.title) : '';
+    const wifeName = meta?.wifeId ? nameFromGedcom(people[meta.wifeId]?.title) : '';
+    unit.title = [husbName, wifeName].filter(Boolean).join(' × ') || 'Family';
+    delete unit.meta;
   }
 
   return { people, units, relations, media, personMedia };

@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import type { GraphNode, GraphLink } from '../types';
-import { computeGenerations, generationY, nodeYear, yearX } from '../utils/layout';
+import { computeGenerations, generationY, nodeYear, nodeX } from '../utils/layout';
 import { NodeContextMenu, type ContextMenuItem } from './NodeContextMenu';
 
 export interface GraphHandle {
@@ -217,16 +217,22 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     const rootNode = nodes.find((n) => n.kind === 'person');
     if (rootNode) {
       const gens = computeGenerations(nodes, validLinks, rootNode.id);
-      const years = nodes.map(nodeYear).filter((y) => y > 0);
-      const minYear = years.length ? Math.min(...years) : 0;
-      const maxYear = years.length ? Math.max(...years) : 0;
+      const datedYears = nodes.map(nodeYear).filter((y) => y > 0).sort((a, b) => a - b);
+      const minYear = datedYears.length ? datedYears[0] : 0;
+      const maxYear = datedYears.length ? datedYears[datedYears.length - 1] : 0;
+      // Median year: undated nodes cluster here instead of the range edge.
+      const medianYear = datedYears.length
+        ? datedYears[Math.floor(datedYears.length / 2)]
+        : 0;
+      // Adaptive span: wider for more nodes, capped to avoid extreme spread.
+      const span = Math.min(1600, Math.max(400, nodes.length * 60));
 
       // Seed new nodes (no position yet) at their generation band + year slot
       // so the simulation starts near the correct time-disambiguated position.
       for (const n of nodes) {
         if (n.x === undefined || n.y === undefined) {
           const g = gens.get(String(n.id)) ?? 0;
-          n.x = yearX(nodeYear(n), minYear, maxYear);
+          n.x = nodeX(n, minYear, maxYear, medianYear, span);
           n.y = generationY(g);
         }
       }
@@ -240,7 +246,7 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
       sim.force(
         'x',
         d3
-          .forceX<GraphNode>((d) => yearX(nodeYear(d), minYear, maxYear))
+          .forceX<GraphNode>((d) => nodeX(d, minYear, maxYear, medianYear, span))
           .strength(0.08),
       );
     }
