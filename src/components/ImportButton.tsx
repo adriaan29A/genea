@@ -1,22 +1,24 @@
-import { useCallback, useRef, useState } from 'react';
-import type { UseGeneaImportResult } from '../hooks/useGeneaImport';
+import { useCallback, useState } from 'react';
 
 /**
- * Import UI: a button that opens a file picker for .gdz files, plus a
+ * Import UI: a button that opens the shared file picker for .gdz files, plus a
  * drag-and-drop overlay for the whole window.
+ *
+ * The file input itself lives in App (passed via onOpenPicker) so the context
+ * menu can trigger the same picker.
  */
-export function ImportButton({ importGedzip, importing, error }: UseGeneaImportResult) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function ImportButton({
+  onOpenPicker,
+  importGedzip,
+  importing,
+  error,
+}: {
+  onOpenPicker: () => void;
+  importGedzip: (file: File) => Promise<boolean>;
+  importing: boolean;
+  error: string | null;
+}) {
   const [dragging, setDragging] = useState(false);
-
-  const onPick = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) await importGedzip(file);
-      e.target.value = '';
-    },
-    [importGedzip],
-  );
 
   const onDrop = useCallback(
     async (e: React.DragEvent) => {
@@ -42,7 +44,7 @@ export function ImportButton({ importGedzip, importing, error }: UseGeneaImportR
         }}
       >
         <button
-          onClick={() => inputRef.current?.click()}
+          onClick={onOpenPicker}
           disabled={importing}
           style={{
             padding: '8px 14px',
@@ -60,13 +62,6 @@ export function ImportButton({ importGedzip, importing, error }: UseGeneaImportR
           <div style={{ color: '#f87171', fontSize: 12, maxWidth: 240 }}>{error}</div>
         )}
       </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".gdz,.zip,.ged,.txt"
-        style={{ display: 'none' }}
-        onChange={onPick}
-      />
       {dragging && (
         <div
           onDragOver={(e) => e.preventDefault()}
