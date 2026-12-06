@@ -21,11 +21,11 @@ export interface GraphProps {
   onNodeContextMenu?: (node: GraphNode) => ContextMenuItem[];
 }
 
-// Node colors: unit nodes are rose, person nodes blue (or amber when no photo)
+// Node colors: unit nodes are dark blue, person nodes blue (or teal when no photo)
 function getNodeColor(kind: string | undefined, hasImage: boolean): string {
-  if (kind === 'unit') return '#f43f5e';
+  if (kind === 'unit') return '#1e40af';
   if (hasImage) return '#3b82f6';
-  return '#f59e0b';
+  return '#14b8a6';
 }
 
 /** Sanitize an id for use in SVG clipPath ids. */
