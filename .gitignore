@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# TypeScript build artifacts
+*.tsbuildinfo
+
 # Source data (media lives in local archives, not git)
 data/media/
 gedlab/media/
