@@ -11,6 +11,7 @@ import { loadMediaUrl } from '../utils/indexeddb';
  */
 const STOCK_MALE = `${import.meta.env.BASE_URL}media/stock/stock-image-male.png`;
 const STOCK_FEMALE = `${import.meta.env.BASE_URL}media/stock/stock-image-female.png`;
+const STOCK_UNIT = `${import.meta.env.BASE_URL}media/stock/stock-image-marriage-roses.png`;
 
 /**
  * Resolves a media path (from manifest or GEDCOM FILE) to a displayable URL.
@@ -93,6 +94,11 @@ export class MediaDecoratedProvider implements GenealogyDataProvider {
     if (node.kind === 'person') {
       const stock = node.sex === 'F' ? STOCK_FEMALE : STOCK_MALE;
       return { ...node, imageUrl: stock, imageChecked: true };
+    }
+
+    // 4. Stock fallback for unit nodes with no media.
+    if (node.kind === 'unit') {
+      return { ...node, imageUrl: STOCK_UNIT, imageChecked: true };
     }
 
     return { ...node, imageChecked: true };
