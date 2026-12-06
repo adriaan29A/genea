@@ -12,6 +12,8 @@ export interface GraphNode extends SimulationNodeDatum {
   unitKind?: string;
   givenName?: string;
   surname?: string;
+  /** Biological sex from GEDCOM SEX tag: 'M' | 'F' | undefined. */
+  sex?: 'M' | 'F';
   birthYear?: number;
   deathYear?: number;
   /** For unit nodes: start/end year of the union. */

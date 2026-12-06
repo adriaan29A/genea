@@ -131,6 +131,7 @@ export function parseGedcom(text: string): GedcomData {
 
       const person: Omit<GraphNode, 'id'> = { title: 'Unknown', kind: 'person' };
       let name = '';
+      let sex: 'M' | 'F' | undefined;
       let birthYear: number | undefined;
       let deathYear: number | undefined;
       let place = '';
@@ -140,7 +141,10 @@ export function parseGedcom(text: string): GedcomData {
         const s = sub[k];
         if (s.level === 1) {
           if (s.tag === 'NAME') name = s.value ?? '';
-          else if (s.tag === 'FAMS') {
+          else if (s.tag === 'SEX') {
+            const v = (s.value ?? '').trim().toUpperCase();
+            if (v === 'M' || v === 'F') sex = v;
+          } else if (s.tag === 'FAMS') {
             const famId = s.value;
             if (famId) addRelation(xref, famId, 'spouse-in');
           } else if (s.tag === 'FAMC') {
@@ -173,6 +177,7 @@ export function parseGedcom(text: string): GedcomData {
       }
 
       person.title = nameFromGedcom(name);
+      if (sex) person.sex = sex;
       if (birthYear !== undefined) person.birthYear = birthYear;
       if (deathYear !== undefined) person.deathYear = deathYear;
       if (place) person.place = place;

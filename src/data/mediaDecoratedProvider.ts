@@ -4,6 +4,15 @@ import type { MediaManifestStore } from '../utils/mediaManifest';
 import { loadMediaUrl } from '../utils/indexeddb';
 
 /**
+ * Stock portrait fallbacks for person nodes with no photo. These are
+ * algorithmic placeholders (not per-person media), so they live in the
+ * bundled static assets and are referenced via BASE_URL (works on subpath
+ * deploys like GitHub Pages).
+ */
+const STOCK_MALE = `${import.meta.env.BASE_URL}media/stock/stock-image-male.png`;
+const STOCK_FEMALE = `${import.meta.env.BASE_URL}media/stock/stock-image-female.png`;
+
+/**
  * Resolves a media path (from manifest or GEDCOM FILE) to a displayable URL.
  * Paths may be hosted URLs or paths inside the GEDZIP (stored in IndexedDB).
  *
@@ -78,6 +87,12 @@ export class MediaDecoratedProvider implements GenealogyDataProvider {
         const url = await resolveMediaPath(file);
         if (url) return { ...node, imageUrl: url, imageChecked: true };
       }
+    }
+
+    // 3. Stock portrait fallback for person nodes with no photo.
+    if (node.kind === 'person') {
+      const stock = node.sex === 'F' ? STOCK_FEMALE : STOCK_MALE;
+      return { ...node, imageUrl: stock, imageChecked: true };
     }
 
     return { ...node, imageChecked: true };
