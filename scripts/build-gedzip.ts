@@ -2,23 +2,44 @@
 /**
  * Build the bundled GEDZIP (public/gedzip.gdz) from local source data.
  *
- * Source layout (not committed to git — media lives in local archives):
- *   data/gedcom/Canter.ged   — the GEDCOM file
- *   data/media/Canter/       — media files referenced by OBJE records
+ * Source layout (media lives in local archives, not git):
+ *   gedlab/Canter2.ged   — the GEDCOM file
+ *   gedlab/media/        — media files referenced by OBJE records
  *
  * Output:
- *   public/gedzip.gdz        — flat ZIP: gedcom.ged + media files
+ *   public/gedzip.gdz    — ZIP: gedcom.ged at root + media files at root (flat)
+ *
+ * The GEDCOM's FILE values may include a "media/" prefix (e.g.
+ * "media/DadOnBike.jpg"); the prefix is stripped for matching, and the file
+ * is stored at the archive root so the parser's OBJE→FILE resolution finds
+ * it directly.
  *
  * Usage:
- *   npx tsx scripts/build-gedzip.ts
+ *   npx tsx scripts/build-gedzip.ts [--gedcom <path>] [--media <dir>] [--out <path>]
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join } from 'node:path';
 import JSZip from 'jszip';
 
-const GEDCOM_SRC = 'data/gedcom/Canter.ged';
-const MEDIA_DIR = 'data/media/Canter';
-const OUT = 'public/gedzip.gdz';
+const DEFAULT_GEDCOM = 'gedlab/Canter2.ged';
+const DEFAULT_MEDIA = 'gedlab/media';
+const DEFAULT_OUT = 'public/gedzip.gdz';
+
+interface Args {
+  gedcom: string;
+  media: string;
+  out: string;
+}
+
+function parseArgs(argv: string[]): Args {
+  const args: Args = { gedcom: DEFAULT_GEDCOM, media: DEFAULT_MEDIA, out: DEFAULT_OUT };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--gedcom') args.gedcom = argv[++i] ?? DEFAULT_GEDCOM;
+    else if (argv[i] === '--media') args.media = argv[++i] ?? DEFAULT_MEDIA;
+    else if (argv[i] === '--out') args.out = argv[++i] ?? DEFAULT_OUT;
+  }
+  return args;
+}
 
 /** Normalize a filename for matching (lowercase, collapse spaces). */
 function norm(name: string): string {
@@ -31,11 +52,17 @@ function stem(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
+/** Strip a leading directory prefix (e.g. "media/") from a path. */
+function stripDirPrefix(path: string): string {
+  const i = path.lastIndexOf('/');
+  return i >= 0 ? path.slice(i + 1) : path;
+}
+
 /** Find a media file matching a GEDCOM FILE value, tolerating truncation. */
-function findMediaFile(gedcomFile: string): string | null {
-  const files = readdirSync(MEDIA_DIR);
-  const target = norm(gedcomFile);
-  const targetStem = norm(stem(gedcomFile));
+function findMediaFile(gedcomFile: string, mediaDir: string): string | null {
+  const files = readdirSync(mediaDir);
+  const target = norm(stripDirPrefix(gedcomFile));
+  const targetStem = norm(stem(stripDirPrefix(gedcomFile)));
 
   // 1. Exact match
   const exact = files.find((f) => norm(f) === target);
@@ -57,17 +84,18 @@ function findMediaFile(gedcomFile: string): string | null {
 }
 
 async function main() {
-  if (!existsSync(GEDCOM_SRC)) {
-    console.error(`GEDCOM not found: ${GEDCOM_SRC}`);
+  const args = parseArgs(process.argv.slice(2));
+  if (!existsSync(args.gedcom)) {
+    console.error(`GEDCOM not found: ${args.gedcom}`);
     process.exit(1);
   }
-  if (!existsSync(MEDIA_DIR)) {
-    console.error(`Media dir not found: ${MEDIA_DIR}`);
+  if (!existsSync(args.media)) {
+    console.error(`Media dir not found: ${args.media}`);
     process.exit(1);
   }
 
   const zip = new JSZip();
-  const gedcomText = readFileSync(GEDCOM_SRC, 'utf-8');
+  const gedcomText = readFileSync(args.gedcom, 'utf-8');
   zip.file('gedcom.ged', gedcomText);
 
   // Collect FILE values from OBJE records only (skip HEAD's FILE tag)
@@ -93,22 +121,22 @@ async function main() {
   let added = 0;
   let missing = 0;
   for (const fileValue of fileValues) {
-    const match = findMediaFile(fileValue);
+    const match = findMediaFile(fileValue, args.media);
     if (!match) {
       console.warn(`  [skip] no media file for: ${fileValue}`);
       missing++;
       continue;
     }
-    const data = readFileSync(join(MEDIA_DIR, match));
-    // Flat list: use the GEDCOM's FILE value as the archive path so the
-    // parser's OBJE→FILE resolution finds it directly.
-    zip.file(fileValue, data);
+    const data = readFileSync(join(args.media, match));
+    // Flat list at archive root: use the basename so the parser's
+    // OBJE→FILE resolution (which strips the media/ prefix) finds it.
+    zip.file(stripDirPrefix(fileValue), data);
     added++;
   }
 
   const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-  writeFileSync(OUT, buffer);
-  console.log(`Wrote ${OUT}: ${added} media files bundled, ${missing} missing, ${(buffer.length / 1024).toFixed(0)} KB`);
+  writeFileSync(args.out, buffer);
+  console.log(`Wrote ${args.out}: ${added} media files bundled, ${missing} missing, ${(buffer.length / 1024).toFixed(0)} KB`);
 }
 
 main().catch((e) => {

@@ -30,6 +30,8 @@ export interface ImportState {
   error: string | null;
   /** True if a tree was restored from IndexedDB on mount. */
   restored: boolean;
+  /** True once the mount-time restore/seed has settled. */
+  ready: boolean;
 }
 
 export interface UseGeneaImportResult extends ImportState {
@@ -48,6 +50,7 @@ export function useGeneaImport(): UseGeneaImportResult {
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  const [ready, setReady] = useState(false);
 
   /** Persist a parsed GEDZIP result to IndexedDB and expose it. */
   const persistAndSet = useCallback(async (buffer: ArrayBuffer, source: 'bundled' | 'user') => {
@@ -85,6 +88,7 @@ export function useGeneaImport(): UseGeneaImportResult {
         setGedcom(stored.gedcom);
         setManifest(stored.manifest);
         setRestored(true);
+        setReady(true);
         return;
       }
 
@@ -103,6 +107,7 @@ export function useGeneaImport(): UseGeneaImportResult {
       } catch (e) {
         console.warn('[Import] bundled gedzip.gdz not available', e);
       }
+      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;
@@ -132,5 +137,5 @@ export function useGeneaImport(): UseGeneaImportResult {
     setRestored(false);
   }, []);
 
-  return { gedcom, manifest, importing, error, restored, importGedzip, flush };
+  return { gedcom, manifest, importing, error, restored, ready, importGedzip, flush };
 }

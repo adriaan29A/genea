@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { GraphNode } from '../types';
 import type { GenealogyDataProvider } from '../types/provider';
 import type { GraphData } from './useGraphState';
@@ -14,6 +14,8 @@ export interface UseExpansionOptions {
 export interface UseExpansionResult {
   expandNode: (node: GraphNode, isInitial?: boolean) => Promise<void>;
   isProcessing: boolean;
+  /** Invalidate all in-flight expansions (e.g. when the provider changes). */
+  invalidate: () => void;
 }
 
 /**
@@ -24,11 +26,19 @@ export interface UseExpansionResult {
 export function useExpansion(options: UseExpansionOptions): UseExpansionResult {
   const { provider, setGraphData, setSelectedNode, setError } = options;
   const [isProcessing, setIsProcessing] = useState(false);
+  // Generation counter: bumped by invalidate() to discard stale expansions.
+  const generationRef = useRef(0);
+
+  const invalidate = useCallback(() => {
+    generationRef.current++;
+  }, []);
 
   const expandNode = useCallback(
     async (node: GraphNode, isInitial = false) => {
       // Already expanded (or loading) — skip unless this is the initial seed
       if (!isInitial && (node.expanded || node.isLoading)) return;
+
+      const gen = generationRef.current;
 
       setGraphData((prev) => ({
         ...prev,
@@ -40,6 +50,8 @@ export function useExpansion(options: UseExpansionOptions): UseExpansionResult {
 
       try {
         const result = await provider.getRelatives(node);
+        // Discard if invalidated (provider changed while we were fetching).
+        if (gen !== generationRef.current) return;
 
         // Mark the source node expanded + no longer loading, add relatives.
         setGraphData((prev) =>
@@ -66,5 +78,5 @@ export function useExpansion(options: UseExpansionOptions): UseExpansionResult {
     [provider, setGraphData, setSelectedNode, setError],
   );
 
-  return { expandNode, isProcessing };
+  return { expandNode, isProcessing, invalidate };
 }

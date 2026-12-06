@@ -37,7 +37,7 @@ function App() {
     return fallbackProvider;
   }, [importState.gedcom, importState.manifest]);
 
-  const { expandNode } = useExpansion({ provider, setGraphData, setSelectedNode, setError });
+  const { expandNode, invalidate } = useExpansion({ provider, setGraphData, setSelectedNode, setError });
   const { handleNodeClick } = useNodeClickHandler({ expandNode, setSelectedNode, setSelectedLink });
 
   // Build context-menu items for a right-clicked node.
@@ -69,9 +69,12 @@ function App() {
     [expandNode, setSelectedNode, importState.flush],
   );
 
-  // Seed the graph with the root person and expand once when the provider changes.
+  // Seed the graph with the root person once the import state has settled.
   useEffect(() => {
+    if (!importState.ready) return;
     let cancelled = false;
+    // Invalidate any in-flight expansions from a previous provider.
+    invalidate();
     // Clear any previous graph state immediately.
     setGraphData({ nodes: [], links: [] });
     (async () => {
@@ -87,7 +90,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [provider, importState.gedcom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [provider, importState.gedcom, importState.ready, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>

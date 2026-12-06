@@ -13,7 +13,6 @@ import type { MediaManifest } from '../types/media';
  */
 
 const DB_NAME = 'genea';
-const DB_VERSION = 1;
 const TREE_STORE = 'tree';
 const MEDIA_STORE = 'media';
 const TREE_KEY = 'current';
@@ -28,13 +27,33 @@ export interface PersistedTree {
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    // Open at the current version (or create fresh if new).
+    const req = indexedDB.open(DB_NAME);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(TREE_STORE)) db.createObjectStore(TREE_STORE);
       if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // If the DB was deleted and recreated at the same version, the stores
+      // may be missing (onupgradeneeded only fires on version increase).
+      // Recreate them by bumping the version.
+      if (!db.objectStoreNames.contains(TREE_STORE) || !db.objectStoreNames.contains(MEDIA_STORE)) {
+        const version = db.version + 1;
+        db.close();
+        const req2 = indexedDB.open(DB_NAME, version);
+        req2.onupgradeneeded = () => {
+          const db2 = req2.result;
+          if (!db2.objectStoreNames.contains(TREE_STORE)) db2.createObjectStore(TREE_STORE);
+          if (!db2.objectStoreNames.contains(MEDIA_STORE)) db2.createObjectStore(MEDIA_STORE);
+        };
+        req2.onsuccess = () => resolve(req2.result);
+        req2.onerror = () => reject(req2.error);
+        return;
+      }
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
 }

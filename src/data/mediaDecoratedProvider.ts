@@ -6,10 +6,22 @@ import { loadMediaUrl } from '../utils/indexeddb';
 /**
  * Resolves a media path (from manifest or GEDCOM FILE) to a displayable URL.
  * Paths may be hosted URLs or paths inside the GEDZIP (stored in IndexedDB).
+ *
+ * GEDCOM FILE values may include a directory prefix (e.g. "media/DadOnBike.jpg")
+ * while the GEDZIP stores files flat at the root. We try the full path first,
+ * then the basename.
  */
 async function resolveMediaPath(path: string): Promise<string | null> {
   if (/^https?:\/\//.test(path)) return path;
-  return loadMediaUrl(path);
+  const url = await loadMediaUrl(path);
+  if (url) return url;
+  // Fallback: strip any directory prefix and try the basename.
+  const i = path.lastIndexOf('/');
+  if (i >= 0) {
+    const base = path.slice(i + 1);
+    if (base) return loadMediaUrl(base);
+  }
+  return null;
 }
 
 /**
