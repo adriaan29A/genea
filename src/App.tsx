@@ -54,6 +54,14 @@ function App() {
   const { expandNode, invalidate } = useExpansion({ provider, setGraphData, setSelectedNode, setError });
   const { handleNodeClick } = useNodeClickHandler({ expandNode, setSelectedNode, setSelectedLink });
 
+  // Stable callback: whether clicking a node would reveal a unit node not
+  // already visible in the graph. The visible set is provided by the Graph.
+  const canExpand = useMemo(
+    () => (node: GraphNode, visible: Set<string>) =>
+      provider.canExpand?.(node, visible) ?? false,
+    [provider],
+  );
+
   // Build context-menu items for a right-clicked node.
   const handleNodeContextMenu = useMemo(
     () => (node: GraphNode): ContextMenuItem[] => {
@@ -129,6 +137,7 @@ function App() {
         links={graphData.links}
         onNodeClick={handleNodeClick}
         onNodeContextMenu={handleNodeContextMenu}
+        canExpand={canExpand}
         selectedNode={selectedNode}
       />
     </div>

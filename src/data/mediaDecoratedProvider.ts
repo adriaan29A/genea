@@ -66,6 +66,10 @@ export class MediaDecoratedProvider implements GenealogyDataProvider {
     return { nodes, links: result.links };
   }
 
+  canExpand(node: GraphNode, visibleNodeIds: Set<string>): boolean {
+    return this.inner.canExpand?.(node, visibleNodeIds) ?? false;
+  }
+
   /** Attach imageUrl from manifest or GEDCOM media, resolving against IndexedDB. */
   private async decorate(node: GraphNode): Promise<GraphNode> {
     if (node.imageUrl) return node;

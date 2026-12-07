@@ -19,6 +19,8 @@ export interface GraphProps {
   onLinkClick?: (event: MouseEvent, link: GraphLink) => void;
   /** Build the context-menu items for a right-clicked node. */
   onNodeContextMenu?: (node: GraphNode) => ContextMenuItem[];
+  /** Whether clicking a node would reveal a unit not already visible (drives the cue). */
+  canExpand?: (node: GraphNode, visibleNodeIds: Set<string>) => boolean;
 }
 
 // Node colors: unit nodes are dark blue, person nodes blue (or teal when no photo)
@@ -48,6 +50,7 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     onNodeClick,
     onLinkClick,
     onNodeContextMenu,
+    canExpand,
   } = props;
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -328,6 +331,12 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     const spinnerGroup = nodeEnter.append('g').attr('class', 'spinner-group');
     spinnerGroup.append('circle').attr('r', 8).attr('fill', 'none').attr('stroke', '#fff').attr('stroke-width', 2);
 
+    // Expandable cue: a dashed rotating rim shown on person nodes that can
+    // expand to reveal family units (Constellations-style "gear").
+    const expandRim = nodeEnter.append('g').attr('class', 'expand-rim').style('display', 'none');
+    expandRim.append('circle').attr('class', 'expand-rim-circle').attr('fill', 'none').attr('stroke', '#a78bfa').attr('stroke-width', 2.5).attr('stroke-dasharray', '6 8').attr('stroke-linecap', 'round');
+    expandRim.append('animateTransform').attr('attributeName', 'transform').attr('type', 'rotate').attr('from', '0 0 0').attr('to', '360 0 0').attr('dur', '3s').attr('repeatCount', 'indefinite');
+
     nodeEnter
       .on('click', (event, d) => {
         event.stopPropagation();
@@ -387,6 +396,20 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
       g.select<SVGPathElement>('.node-diamond').style('display', 'none');
       g.select('image').style('display', 'none');
       g.select('.spinner-group').style('display', 'none');
+
+      // Expandable cue: show the rotating rim on person nodes that can expand
+      // to reveal family units and haven't been expanded yet.
+      const visibleIds = new Set(nodes.map((n) => String(n.id)));
+      const showRim =
+        d.kind === 'person' &&
+        !d.expanded &&
+        !d.isLoading &&
+        (canExpand?.(d, visibleIds) ?? false);
+      g.select('.expand-rim').style('display', showRim ? 'block' : 'none');
+      if (showRim) {
+        const r = dims.w / 2;
+        g.select('.expand-rim-circle').attr('r', r + 6);
+      }
 
       if (dims.type === 'diamond') {
         // Unit node: diamond shape, photo clipped inside if present
@@ -462,7 +485,7 @@ const Graph = forwardRef<GraphHandle, GraphProps>((props, ref) => {
     });
 
     sim.alpha(0.3).restart();
-  }, [nodes, links, width, height, onNodeClick, onLinkClick, effectiveFocused, hoveredNode]);
+  }, [nodes, links, width, height, onNodeClick, onLinkClick, effectiveFocused, hoveredNode, canExpand]);
 
   // ---- Link styling effect (does not restart simulation) -----------------
   useEffect(() => {

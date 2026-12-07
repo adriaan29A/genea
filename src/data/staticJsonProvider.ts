@@ -72,6 +72,19 @@ export class StaticJsonProvider implements GenealogyDataProvider {
 
     return { nodes, links };
   }
+
+  canExpand(node: GraphNode, visibleNodeIds: Set<string>): boolean {
+    const relations = this.relations[String(node.id)] ?? [];
+    // Clicking a person reveals all their unit relations (own marriages via
+    // spouse-in, parent units via child-of). The rim shows iff that would
+    // reveal at least one unit node not already visible in the graph.
+    return relations.some(
+      (rel) =>
+        (rel.label === 'spouse-in' || rel.label === 'child-of') &&
+        this.lookup(rel.targetId) !== undefined &&
+        !visibleNodeIds.has(rel.targetId),
+    );
+  }
 }
 
 /** Default provider built from the bundled sample tree. */

@@ -25,6 +25,14 @@ export interface GenealogyDataProvider {
   findRoot(query: string): Promise<GraphNode | null>;
   /** Given a person or unit node, return its connected nodes + links. */
   getRelatives(node: GraphNode): Promise<ExpansionResult>;
+  /**
+   * Whether clicking this node would reveal a unit node not already visible
+   * in the graph. Used to show a visual cue (e.g. a spinning rim) on
+   * expandable nodes. Optional — if not implemented, no cue is shown.
+   *
+   * `visibleNodeIds` is the set of node ids currently rendered in the graph.
+   */
+  canExpand?(node: GraphNode, visibleNodeIds: Set<string>): boolean;
 }
 
 /** In-memory provider built from a flat records map. Useful for static JSON. */
