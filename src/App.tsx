@@ -14,13 +14,76 @@ import type { MediaManifest } from './types/media';
 import type { GenealogyDataProvider } from './types/provider';
 import type { ContextMenuItem } from './components/NodeContextMenu';
 import type { GraphNode } from './types';
-import { appConfig } from './config';
+import type { GedcomData } from './utils/gedcom';
 
 // Fallback provider: bundled sample tree + demo media manifest
 const fallbackProvider: GenealogyDataProvider = new MediaDecoratedProvider(
   defaultProvider,
   createMediaStore(mediaManifest as MediaManifest),
 );
+
+/**
+ * Fallback root heuristic for gedzips without genea.json: pick the person
+ * with the most media in the largest connected component of the family graph.
+ * This matches the "show me people with photos" intent.
+ */
+function heuristicRoot(gedcom: GedcomData): string | null {
+  const people = gedcom.people;
+  const relations = gedcom.relations;
+  const personMedia = gedcom.personMedia;
+  if (Object.keys(people).length === 0) return null;
+
+  // Build person adjacency via family units (bipartite: person <-> unit).
+  const personToUnits: Record<string, string[]> = {};
+  for (const [pid, rels] of Object.entries(relations)) {
+    if (!people[pid]) continue;
+    const units = rels
+      .filter((r) => r.label === 'spouse-in' || r.label === 'child-of')
+      .map((r) => r.targetId);
+    if (units.length) personToUnits[pid] = units;
+  }
+  const unitToPeople: Record<string, string[]> = {};
+  for (const [pid, units] of Object.entries(personToUnits)) {
+    for (const u of units) {
+      if (!unitToPeople[u]) unitToPeople[u] = [];
+      unitToPeople[u].push(pid);
+    }
+  }
+
+  // BFS over the bipartite graph to find connected components.
+  const allPeople = Object.keys(people);
+  const visited = new Set<string>();
+  let largestComponent: string[] = [];
+  for (const start of allPeople) {
+    if (visited.has(start)) continue;
+    const component: string[] = [];
+    const queue = [start];
+    visited.add(start);
+    while (queue.length) {
+      const pid = queue.pop()!;
+      component.push(pid);
+      for (const u of personToUnits[pid] ?? []) {
+        for (const other of unitToPeople[u] ?? []) {
+          if (!visited.has(other)) {
+            visited.add(other);
+            queue.push(other);
+          }
+        }
+      }
+    }
+    if (component.length > largestComponent.length) largestComponent = component;
+  }
+
+  // In the largest component, pick the person with the most media.
+  let bestPerson: { id: string; mediaCount: number } | null = null;
+  for (const pid of largestComponent) {
+    const count = (personMedia[pid] ?? []).length;
+    if (!bestPerson || count > bestPerson.mediaCount) {
+      bestPerson = { id: pid, mediaCount: count };
+    }
+  }
+  return bestPerson?.id ?? allPeople[0];
+}
 
 function App() {
   const { graphData, setGraphData, selectedNode, setSelectedNode, setSelectedLink, setError } =
@@ -100,13 +163,14 @@ function App() {
     // Clear any previous graph state immediately.
     setGraphData({ nodes: [], links: [] });
     (async () => {
-      // Root: configured person, else the first person in the imported data,
-      // else the sample root.
-      const configuredRoot = appConfig.rootPerson;
+      // Root: from genea.json (per-graph), else heuristic (most media in the
+      // largest component), else the first person, else the sample root.
+      const configuredRoot = importState.root?.rootPerson;
+      const heuristic = importState.gedcom ? heuristicRoot(importState.gedcom) : null;
       const firstPerson = importState.gedcom
         ? Object.keys(importState.gedcom.people)[0]
         : null;
-      const rootId = configuredRoot ?? firstPerson ?? '@I1@';
+      const rootId = configuredRoot ?? heuristic ?? firstPerson ?? '@I1@';
       const root = await provider.findRoot(rootId);
       if (!root || cancelled) return;
       setGraphData({ nodes: [root], links: [] });
@@ -115,7 +179,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [provider, importState.gedcom, importState.ready, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [provider, importState.gedcom, importState.root, importState.ready, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>

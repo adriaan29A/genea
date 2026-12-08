@@ -32,6 +32,8 @@ export interface GedzipResult {
   media: GedzipMediaEntry[];
   /** The raw GEDCOM text (for debugging / re-parse). */
   rawGedcom: string;
+  /** Root person from genea.json, if present. */
+  root: { rootPerson: string; rootName: string } | null;
 }
 
 /** Media file extensions we care about. */
@@ -57,7 +59,26 @@ export async function parseGedzip(buffer: ArrayBuffer): Promise<GedzipResult> {
 async function buildResult(rawGedcom: string, zip: JSZip): Promise<GedzipResult> {
   const gedcom = parseGedcom(rawGedcom);
 
-  // 2. Media manifest (optional)
+  // 2. genea.json (optional: root person for the graph)
+  let root: { rootPerson: string; rootName: string } | null = null;
+  const geneaFile = zip.file('genea.json');
+  if (geneaFile) {
+    try {
+      const parsed = JSON.parse(await geneaFile.async('string')) as {
+        rootPerson?: string;
+        rootName?: string;
+      };
+      if (parsed.rootPerson && parsed.rootName) {
+        root = { rootPerson: parsed.rootPerson, rootName: parsed.rootName };
+      } else {
+        console.warn('[Gedzip] genea.json present but missing rootPerson/rootName — ignoring');
+      }
+    } catch {
+      console.warn('[Gedzip] genea.json present but invalid JSON — ignoring');
+    }
+  }
+
+  // 3. Media manifest (optional)
   let manifest: MediaManifest | null = null;
   const manifestFile = zip.file('mediaManifest.json');
   if (manifestFile) {
@@ -68,7 +89,7 @@ async function buildResult(rawGedcom: string, zip: JSZip): Promise<GedzipResult>
     }
   }
 
-  // 3. Media files (any non-directory file with a media extension)
+  // 4. Media files (any non-directory file with a media extension)
   const media: GedzipMediaEntry[] = [];
   for (const [path, entry] of Object.entries(zip.files)) {
     if (entry.dir) continue;
@@ -79,5 +100,5 @@ async function buildResult(rawGedcom: string, zip: JSZip): Promise<GedzipResult>
     media.push({ path, filename, blob });
   }
 
-  return { gedcom, manifest, media, rawGedcom };
+  return { gedcom, manifest, media, rawGedcom, root };
 }

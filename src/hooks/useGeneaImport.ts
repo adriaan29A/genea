@@ -24,6 +24,8 @@ export interface ImportState {
   gedcom: GedcomData | null;
   /** Media manifest, or null. */
   manifest: MediaManifest | null;
+  /** Root person from genea.json, or null. */
+  root: { rootPerson: string; rootName: string } | null;
   /** True while an import is in progress. */
   importing: boolean;
   /** Error message from the last import attempt. */
@@ -47,6 +49,7 @@ const BUNDLED_GEDZIP_URL = `${import.meta.env.BASE_URL}gedzip.gdz`;
 export function useGeneaImport(): UseGeneaImportResult {
   const [gedcom, setGedcom] = useState<GedcomData | null>(null);
   const [manifest, setManifest] = useState<MediaManifest | null>(null);
+  const [root, setRoot] = useState<{ rootPerson: string; rootName: string } | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
@@ -60,6 +63,7 @@ export function useGeneaImport(): UseGeneaImportResult {
       manifest: result.manifest,
       importedAt: Date.now(),
       source,
+      root: result.root,
     };
     // Purge any previous tree + media before saving the new one.
     await clearAll();
@@ -67,6 +71,7 @@ export function useGeneaImport(): UseGeneaImportResult {
     await saveMediaBatch(result.media.map((m) => ({ path: m.path, blob: m.blob })));
     setGedcom(result.gedcom);
     setManifest(result.manifest);
+    setRoot(result.root);
     setRestored(false);
     return result;
   }, []);
@@ -87,6 +92,7 @@ export function useGeneaImport(): UseGeneaImportResult {
       if (stored && stored.source === 'user') {
         setGedcom(stored.gedcom);
         setManifest(stored.manifest);
+        setRoot(stored.root);
         setRestored(true);
         setReady(true);
         return;
@@ -134,8 +140,9 @@ export function useGeneaImport(): UseGeneaImportResult {
     await clearAll();
     setGedcom(null);
     setManifest(null);
+    setRoot(null);
     setRestored(false);
   }, []);
 
-  return { gedcom, manifest, importing, error, restored, ready, importGedzip, flush };
+  return { gedcom, manifest, root, importing, error, restored, ready, importGedzip, flush };
 }

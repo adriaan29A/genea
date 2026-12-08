@@ -23,6 +23,8 @@ export interface PersistedTree {
   importedAt: number;
   /** Source of the tree: 'bundled' (from gedzip.gdz) or 'user' (file picker). */
   source: 'bundled' | 'user';
+  /** Root person from genea.json, if present. */
+  root: { rootPerson: string; rootName: string } | null;
 }
 
 function openDb(): Promise<IDBDatabase> {

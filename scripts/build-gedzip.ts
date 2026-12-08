@@ -29,16 +29,45 @@ interface Args {
   gedcom: string;
   media: string;
   out: string;
+  root: string | null;
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { gedcom: DEFAULT_GEDCOM, media: DEFAULT_MEDIA, out: DEFAULT_OUT };
+  const args: Args = { gedcom: DEFAULT_GEDCOM, media: DEFAULT_MEDIA, out: DEFAULT_OUT, root: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--gedcom') args.gedcom = argv[++i] ?? DEFAULT_GEDCOM;
     else if (argv[i] === '--media') args.media = argv[++i] ?? DEFAULT_MEDIA;
     else if (argv[i] === '--out') args.out = argv[++i] ?? DEFAULT_OUT;
+    else if (argv[i] === '--root') args.root = argv[++i] ?? null;
   }
   return args;
+}
+
+/** Normalize a GEDCOM NAME value like "Louis XIII /CAPET/" → "Louis XIII CAPET". */
+function nameFromGedcom(name: string): string {
+  return (
+    name
+      .replace(/\s*\/[^/]*\//g, (m) => ' ' + m.replace(/[\/]/g, ''))
+      .replace(/\s+/g, ' ')
+      .trim() || 'Unknown'
+  );
+}
+
+/** Find the NAME value for an INDI record in GEDCOM text. */
+function findPersonName(gedcomText: string, xref: string): string | null {
+  const lines = gedcomText.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === `0 ${xref} INDI`) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const line = lines[j].trim();
+        if (/^0 /.test(line)) break;
+        const m = line.match(/^1 NAME\s+(.+)$/);
+        if (m) return m[1];
+      }
+      break;
+    }
+  }
+  return null;
 }
 
 /** Normalize a filename for matching (lowercase, collapse spaces). */
@@ -97,6 +126,19 @@ async function main() {
   const zip = new JSZip();
   const gedcomText = readFileSync(args.gedcom, 'utf-8');
   zip.file('gedcom.ged', gedcomText);
+
+  // genea.json (optional): root person for the graph.
+  if (args.root) {
+    const rootName = findPersonName(gedcomText, args.root);
+    if (!rootName) {
+      console.error(`Root person ${args.root} not found in ${args.gedcom}`);
+      process.exit(1);
+    }
+    zip.file(
+      'genea.json',
+      JSON.stringify({ rootPerson: args.root, rootName: nameFromGedcom(rootName) }, null, 2),
+    );
+  }
 
   // Collect FILE values from OBJE records only (skip HEAD's FILE tag)
   const fileValues = new Set<string>();

@@ -19,6 +19,7 @@ dist-ssr
 data/media/
 gedlab/media/
 gedlab/.gedzip-archive/
+gedlab/bourbon/
 
 # Editor directories and files
 .vscode/*

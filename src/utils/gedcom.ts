@@ -151,13 +151,29 @@ export function parseGedcom(text: string): GedcomData {
             const famId = s.value;
             if (famId) addRelation(xref, famId, 'child-of');
           } else if (s.tag === 'OBJE') {
-            // Link to a multimedia record: 1 OBJE @M00003@
+            // Two forms:
+            //   a) Link to a multimedia record: 1 OBJE @M00003@
+            //   b) Inline multimedia: 1 OBJE / 2 FILE photos/x.jpg
             const objId = s.value;
             if (objId) {
               // Resolve the file path later (OBJE records parsed separately);
               // store the reference for now.
               if (!personMedia[xref]) personMedia[xref] = [];
               if (!personMedia[xref].includes(objId)) personMedia[xref].push(objId);
+            } else {
+              // Inline OBJE: look ahead for a FILE child at any deeper level.
+              let kk = k + 1;
+              while (kk < sub.length && sub[kk].level > 1) {
+                const fileValue = sub[kk].value;
+                if (sub[kk].tag === 'FILE' && fileValue) {
+                  if (!personMedia[xref]) personMedia[xref] = [];
+                  if (!personMedia[xref].includes(fileValue)) {
+                    personMedia[xref].push(fileValue);
+                  }
+                  break; // first FILE only
+                }
+                kk++;
+              }
             }
           } else if (s.tag === 'BIRT' || s.tag === 'DEAT') {
             // Look ahead for DATE / PLAC children
@@ -256,12 +272,18 @@ export function parseGedcom(text: string): GedcomData {
     i++;
   }
 
-  // Resolve personMedia references (OBJE ids) to actual file paths.
+  // Resolve personMedia references to actual file paths. References are
+  // either OBJE ids (e.g. "@M00003@", resolved via the media map) or inline
+  // file paths (e.g. "photos/x.jpg", passed through as-is).
   for (const [personId, refs] of Object.entries(personMedia)) {
     const resolved: string[] = [];
     for (const ref of refs) {
-      const m = media[ref];
-      if (m?.file) resolved.push(m.file);
+      if (ref.startsWith('@')) {
+        const m = media[ref];
+        if (m?.file) resolved.push(m.file);
+      } else {
+        resolved.push(ref);
+      }
     }
     personMedia[personId] = resolved;
   }

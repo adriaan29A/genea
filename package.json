@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "import:media": "tsx scripts/import-media.ts",
-    "build:gedzip": "tsx scripts/build-gedzip.ts"
+    "build:gedzip": "tsx scripts/build-gedzip.ts",
+    "build:gedzip:folder": "tsx scripts/build-gedzip-folder.ts"
   },
   "dependencies": {
     "d3": "^7.9.0",
