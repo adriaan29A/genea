@@ -186,6 +186,8 @@ function App() {
       <ImportButton
         onOpenPicker={openPicker}
         importGedzip={importState.importGedzip}
+        loadBourbon={() => void importState.loadBundled('bourbon.gdz')}
+        loadCanter={() => void importState.loadBundled('gedzip.gdz')}
         importing={importState.importing}
         error={importState.error}
       />

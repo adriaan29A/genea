@@ -10,11 +10,15 @@ import { useCallback, useState } from 'react';
 export function ImportButton({
   onOpenPicker,
   importGedzip,
+  loadBourbon,
+  loadCanter,
   importing,
   error,
 }: {
   onOpenPicker: () => void;
   importGedzip: (file: File) => Promise<boolean>;
+  loadBourbon: () => void;
+  loadCanter: () => void;
   importing: boolean;
   error: string | null;
 }) {
@@ -30,6 +34,16 @@ export function ImportButton({
     [importGedzip],
   );
 
+  const buttonStyle: React.CSSProperties = {
+    padding: '8px 14px',
+    borderRadius: 8,
+    border: '1px solid rgba(255,255,255,0.2)',
+    background: 'rgba(30,30,30,0.8)',
+    color: '#fff',
+    cursor: 'pointer',
+    fontSize: 13,
+  };
+
   return (
     <>
       <div
@@ -39,24 +53,19 @@ export function ImportButton({
           left: 12,
           zIndex: 10,
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: 'row',
+          alignItems: 'center',
           gap: 6,
         }}
       >
-        <button
-          onClick={onOpenPicker}
-          disabled={importing}
-          style={{
-            padding: '8px 14px',
-            borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.2)',
-            background: 'rgba(30,30,30,0.8)',
-            color: '#fff',
-            cursor: 'pointer',
-            fontSize: 13,
-          }}
-        >
+        <button onClick={onOpenPicker} disabled={importing} style={buttonStyle}>
           {importing ? 'Importing…' : '📂 Import GEDZIP (.gdz)'}
+        </button>
+        <button onClick={loadBourbon} disabled={importing} style={buttonStyle}>
+          👑 Load Bourbon Tree
+        </button>
+        <button onClick={loadCanter} disabled={importing} style={buttonStyle}>
+          🌳 Load Canter Tree
         </button>
         {error && (
           <div style={{ color: '#f87171', fontSize: 12, maxWidth: 240 }}>{error}</div>

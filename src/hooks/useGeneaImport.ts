@@ -3,6 +3,7 @@ import { parseGedzip } from '../utils/gedzip';
 import { saveTree, saveMediaBatch, loadTree, clearAll, type PersistedTree } from '../utils/indexeddb';
 import type { GedcomData } from '../utils/gedcom';
 import type { MediaManifest } from '../types/media';
+import { appConfig } from '../config';
 
 /**
  * Genealogy import hook.
@@ -39,12 +40,14 @@ export interface ImportState {
 export interface UseGeneaImportResult extends ImportState {
   /** Import a .gdz file (from a picker or drop). */
   importGedzip: (file: File) => Promise<boolean>;
+  /** Load a bundled GEDZIP resource (e.g. 'gedzip.gdz' or 'bourbon.gdz'). */
+  loadBundled: (resource: string) => Promise<boolean>;
   /** Flush all persisted data and reset to the sample tree. */
   flush: () => Promise<void>;
 }
 
-/** Path to the bundled GEDZIP resource (if present in the build). */
-const BUNDLED_GEDZIP_URL = `${import.meta.env.BASE_URL}gedzip.gdz`;
+/** Path to a bundled GEDZIP resource (if present in the build). */
+const bundledUrl = (resource: string) => `${import.meta.env.BASE_URL}${resource}`;
 
 export function useGeneaImport(): UseGeneaImportResult {
   const [gedcom, setGedcom] = useState<GedcomData | null>(null);
@@ -76,7 +79,35 @@ export function useGeneaImport(): UseGeneaImportResult {
     return result;
   }, []);
 
-  // On mount: restore from IndexedDB, else seed from bundled gedzip.gdz.
+  /** Fetch a bundled GEDZIP resource and load it (purges any stored tree). */
+  const loadBundled = useCallback(async (resource: string): Promise<boolean> => {
+    setImporting(true);
+    setError(null);
+    try {
+      const res = await fetch(bundledUrl(resource));
+      if (!res.ok) {
+        console.warn(`[Import] bundled ${resource} not available (${res.status})`);
+        return false;
+      }
+      const buffer = await res.arrayBuffer();
+      // Guard: dev servers may return an HTML fallback for missing files.
+      // A real GEDZIP is a ZIP (starts with "PK").
+      if (buffer.byteLength <= 4 || !new TextDecoder().decode(buffer.slice(0, 4)).startsWith('PK')) {
+        console.warn(`[Import] bundled ${resource} is not a valid GEDZIP`);
+        return false;
+      }
+      await persistAndSet(buffer, 'bundled');
+      return true;
+    } catch (e) {
+      console.error(`[Import] failed to load bundled ${resource}`, e);
+      setError(e instanceof Error ? e.message : `Failed to load ${resource}`);
+      return false;
+    } finally {
+      setImporting(false);
+    }
+  }, [persistAndSet]);
+
+  // On mount: restore from IndexedDB, else seed from the default bundled gedzip.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -98,27 +129,16 @@ export function useGeneaImport(): UseGeneaImportResult {
         return;
       }
 
-      // Otherwise (no tree, or a stale bundled tree), try the bundled resource.
-      try {
-        const res = await fetch(BUNDLED_GEDZIP_URL);
-        if (cancelled) return;
-        if (res.ok) {
-          const buffer = await res.arrayBuffer();
-          // Guard: dev servers may return an HTML fallback for missing files.
-          // A real GEDZIP is a ZIP (starts with "PK").
-          if (buffer.byteLength > 4 && new TextDecoder().decode(buffer.slice(0, 4)).startsWith('PK')) {
-            await persistAndSet(buffer, 'bundled');
-          }
-        }
-      } catch (e) {
-        console.warn('[Import] bundled gedzip.gdz not available', e);
-      }
+      // Otherwise (no tree, or a stale bundled tree), try the default bundled
+      // resource.
+      const resource = appConfig.defaultGedzip === 'bourbon' ? 'bourbon.gdz' : 'gedzip.gdz';
+      await loadBundled(resource);
       if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [persistAndSet]);
+  }, [persistAndSet, loadBundled]);
 
   const importGedzip = useCallback(async (file: File): Promise<boolean> => {
     setImporting(true);
@@ -144,5 +164,5 @@ export function useGeneaImport(): UseGeneaImportResult {
     setRestored(false);
   }, []);
 
-  return { gedcom, manifest, root, importing, error, restored, ready, importGedzip, flush };
+  return { gedcom, manifest, root, importing, error, restored, ready, importGedzip, loadBundled, flush };
 }
