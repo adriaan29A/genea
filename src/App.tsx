@@ -188,6 +188,7 @@ function App() {
         importGedzip={importState.importGedzip}
         loadBourbon={() => void importState.loadBundled('bourbon.gdz')}
         loadCanter={() => void importState.loadBundled('gedzip.gdz')}
+        loadKennedy={() => void importState.loadBundled('kennedy.gdz')}
         importing={importState.importing}
         error={importState.error}
       />

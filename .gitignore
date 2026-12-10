@@ -20,6 +20,7 @@ data/media/
 gedlab/media/
 gedlab/.gedzip-archive/
 gedlab/bourbon/
+gedlab/kennedy/
 
 # Editor directories and files
 .vscode/*

@@ -12,6 +12,7 @@ export function ImportButton({
   importGedzip,
   loadBourbon,
   loadCanter,
+  loadKennedy,
   importing,
   error,
 }: {
@@ -19,6 +20,7 @@ export function ImportButton({
   importGedzip: (file: File) => Promise<boolean>;
   loadBourbon: () => void;
   loadCanter: () => void;
+  loadKennedy: () => void;
   importing: boolean;
   error: string | null;
 }) {
@@ -66,6 +68,9 @@ export function ImportButton({
         </button>
         <button onClick={loadCanter} disabled={importing} style={buttonStyle}>
           🌳 Load Canter Tree
+        </button>
+        <button onClick={loadKennedy} disabled={importing} style={buttonStyle}>
+          🚀 Load Kennedy Tree
         </button>
         {error && (
           <div style={{ color: '#f87171', fontSize: 12, maxWidth: 240 }}>{error}</div>
