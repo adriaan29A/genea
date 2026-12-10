@@ -15,6 +15,7 @@ import type { GenealogyDataProvider } from './types/provider';
 import type { ContextMenuItem } from './components/NodeContextMenu';
 import type { GraphNode } from './types';
 import type { GedcomData } from './utils/gedcom';
+import { appConfig } from './config';
 
 // Fallback provider: bundled sample tree + demo media manifest
 const fallbackProvider: GenealogyDataProvider = new MediaDecoratedProvider(
@@ -186,9 +187,9 @@ function App() {
       <ImportButton
         onOpenPicker={openPicker}
         importGedzip={importState.importGedzip}
-        loadBourbon={() => void importState.loadBundled('bourbon.gdz')}
-        loadCanter={() => void importState.loadBundled('gedzip.gdz')}
-        loadKennedy={() => void importState.loadBundled('kennedy.gdz')}
+        loadBourbon={() => void importState.loadBundled(appConfig.gedzips.bourbon)}
+        loadCanter={() => void importState.loadBundled(appConfig.gedzips.canter2)}
+        loadKennedy={() => void importState.loadBundled(appConfig.gedzips.kennedy)}
         importing={importState.importing}
         error={importState.error}
       />

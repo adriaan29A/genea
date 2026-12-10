@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Build the bundled GEDZIP (public/gedzip.gdz) from local source data.
+ * Build the bundled GEDZIP (public/canter2.gdz) from local source data.
  *
  * Source layout (media lives in local archives, not git):
  *   gedlab/Canter2.ged   — the GEDCOM file
  *   gedlab/media/        — media files referenced by OBJE records
  *
  * Output:
- *   public/gedzip.gdz    — ZIP: gedcom.ged at root + media files at root (flat)
+ *   public/canter2.gdz   — ZIP: gedcom.ged at root + media files at root (flat)
  *
  * The GEDCOM's FILE values may include a "media/" prefix (e.g.
  * "media/DadOnBike.jpg"); the prefix is stripped for matching, and the file
@@ -23,7 +23,7 @@ import JSZip from 'jszip';
 
 const DEFAULT_GEDCOM = 'gedlab/Canter2.ged';
 const DEFAULT_MEDIA = 'gedlab/media';
-const DEFAULT_OUT = 'public/gedzip.gdz';
+const DEFAULT_OUT = 'public/canter2.gdz';
 
 interface Args {
   gedcom: string;

@@ -16,8 +16,8 @@ import { appConfig } from '../config';
  *
  * On mount:
  *   - If a tree was previously imported, restore it from IndexedDB.
- *   - Otherwise, if a bundled `gedzip.gdz` resource exists, seed from it
- *     (no prompt). If neither, the user is prompted as usual.
+ *   - Otherwise, if a bundled GEDZIP resource exists (per appConfig), seed
+ *     from it (no prompt). If neither, the user is prompted as usual.
  */
 
 export interface ImportState {
@@ -40,7 +40,7 @@ export interface ImportState {
 export interface UseGeneaImportResult extends ImportState {
   /** Import a .gdz file (from a picker or drop). */
   importGedzip: (file: File) => Promise<boolean>;
-  /** Load a bundled GEDZIP resource (e.g. 'gedzip.gdz' or 'bourbon.gdz'). */
+  /** Load a bundled GEDZIP resource (e.g. 'canter2.gdz' or 'bourbon.gdz'). */
   loadBundled: (resource: string) => Promise<boolean>;
   /** Flush all persisted data and reset to the sample tree. */
   flush: () => Promise<void>;
@@ -131,7 +131,7 @@ export function useGeneaImport(): UseGeneaImportResult {
 
       // Otherwise (no tree, or a stale bundled tree), try the default bundled
       // resource.
-      const resource = appConfig.defaultGedzip === 'bourbon' ? 'bourbon.gdz' : 'gedzip.gdz';
+      const resource = appConfig.gedzips[appConfig.defaultGedzip];
       await loadBundled(resource);
       if (!cancelled) setReady(true);
     })();
