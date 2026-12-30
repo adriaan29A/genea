@@ -11,13 +11,16 @@
  * During development all trees are switchable via the Load buttons; when
  * development is done, the buttons can be removed and this config decides
  * the single default view.
+ *
+ * This repo (genea) is the general-purpose viewer and defaults to 'bourbon'.
+ * The genea-canter repo is a configured duplicate defaulting to 'canter2'.
  */
 export const appConfig: {
   defaultGedzip: 'canter2' | 'bourbon' | 'kennedy';
   gedzips: Record<'canter2' | 'bourbon' | 'kennedy', string>;
 } = {
   /** Which bundled GEDZIP to load by default. */
-  defaultGedzip: 'canter2',
+  defaultGedzip: 'bourbon',
   /** Bundled GEDZIP resource filenames (in public/). */
   gedzips: {
     canter2: 'canter2.gdz',
