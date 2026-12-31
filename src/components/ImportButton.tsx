@@ -11,7 +11,6 @@ export function ImportButton({
   onOpenPicker,
   importGedzip,
   loadBourbon,
-  loadCanter,
   loadKennedy,
   importing,
   error,
@@ -19,7 +18,6 @@ export function ImportButton({
   onOpenPicker: () => void;
   importGedzip: (file: File) => Promise<boolean>;
   loadBourbon: () => void;
-  loadCanter: () => void;
   loadKennedy: () => void;
   importing: boolean;
   error: string | null;
@@ -65,9 +63,6 @@ export function ImportButton({
         </button>
         <button onClick={loadBourbon} disabled={importing} style={buttonStyle}>
           👑 Load Bourbon Tree
-        </button>
-        <button onClick={loadCanter} disabled={importing} style={buttonStyle}>
-          🌳 Load Canter Tree
         </button>
         <button onClick={loadKennedy} disabled={importing} style={buttonStyle}>
           🚀 Load Kennedy Tree
